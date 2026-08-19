@@ -354,6 +354,10 @@ button.danger{color:var(--bad);border-color:#3a2020}
 .cut-note.dim{color:var(--tx3);font-style:italic}
 .cut-by.warnb{color:var(--warn);border-color:var(--warn)}
 
+/* street-mode launcher */
+.tab.gta{margin-left:auto;color:var(--acc);border:1px solid var(--acc);border-radius:6px;padding:.3rem .6rem;font-weight:700}
+.tab.gta:hover{background:var(--acc);color:#0a0b0f}
+
 </style>
 </head>
 <body>
@@ -5455,11 +5459,11 @@ Please treat this as a renewed request and confirm in writing the disposition of
   },
   {
     "id": "bitlocker-pin",
-    "name": "Pre-boot authentication on full-disk encryption",
+    "name": "Encrypt the disk and add a pre-boot PIN",
     "theaters": [
       "device"
     ],
-    "desc": "Require a PIN at boot, before the disk unlocks. Without it the machine unlocks itself for whoever has it.",
+    "desc": "Windows 11 24H2 encrypts clean installs by default, including Home, but TPM-only BitLocker releases the key at boot without asking anyone. Add a pre-boot PIN. It defeats bitpixie, bus sniffing and DMA. On Apple silicon the disk is always encrypted, but with FileVault off the key is protected only by the hardware UID. Encryption protects a machine that is off.",
     "cost": {
       "capital": 0,
       "friction": null,
@@ -5472,14 +5476,30 @@ Please treat this as a renewed request and confirm in writing the disposition of
         "keep": [],
         "text": "Pre-boot authentication defeats both the bus-sniffing and the bootloader-rollback paths.",
         "claim": "endpoint-bitlocker-01"
+      },
+      {
+        "method": "macos-snapshots",
+        "keep": [
+          "devicefiles",
+          "deletedarts",
+          "browsing"
+        ],
+        "text": "A running or logged-in Mac gives up snapshots and unified logs in full. FileVault guards the disk at rest.",
+        "claim": "filevault-off-means-uid-only"
       }
     ],
     "claims": [
       "endpoint-bitlocker-01",
       "endpoint-bitlocker-02",
-      "endpoint-macos-01"
+      "endpoint-macos-01",
+      "bitlocker-default-on-24h2",
+      "bitlocker-tpm-pin-defeats-boot-attacks",
+      "bitlocker-msa-escrow",
+      "filevault-off-means-uid-only",
+      "filevault-tahoe-default",
+      "apple-cannot-extract-device"
     ],
-    "caveat": null
+    "caveat": "Recovery-key escrow to a Microsoft account is the easy path. Legal process or account takeover returns the key with no cryptanalysis."
   },
   {
     "id": "detection-workflow",
@@ -6041,6 +6061,279 @@ Please treat this as a renewed request and confirm in writing the disposition of
       "ca-ab566-browser-signal-2027"
     ],
     "caveat": "Deliberately carries no reduction. Peer-reviewed work measured 11,708 sites. Of those that sell or share and implement a privacy string, 45 to 46 percent opted the user out via none of them. That study measures signalling artefacts rather than data flow. The obligation binds the recipient, covers sale and targeted advertising only, and runs after the fact. Its value here is an enforcement record and a compliance cost imposed on the buyer, not a reduction in what the bidstream carries."
+  },
+  {
+    "id": "lockdown-mode",
+    "name": "Turn on Lockdown Mode",
+    "theaters": [
+      "proximate"
+    ],
+    "desc": "Lockdown Mode strips the surface mercenary spyware uses: message attachments, JIT JavaScript, unsolicited FaceTime, configuration profiles, and wired connections while locked. Apple, Amnesty and Citizen Lab report no successful mercenary spyware compromise of a device running it. Citizen Lab confirmed it blocked the BLASTPASS chain in September 2023. It costs link previews, some websites, and 2G roaming.",
+    "cost": {
+      "capital": 0,
+      "friction": null,
+      "signal": null
+    },
+    "blocks": [
+      "spyware-purchase"
+    ],
+    "degrades": [
+      {
+        "method": "brief-access",
+        "keep": [
+          "commscontent",
+          "devicefiles"
+        ],
+        "text": "They still read and copy what is on the screen. The configuration profile that makes access permanent will not install.",
+        "claim": "lockdown-blocks-profiles-and-wired"
+      },
+      {
+        "method": "logical-extract",
+        "keep": [
+          "devicefiles",
+          "contacts"
+        ],
+        "text": "Wired connections are blocked only while the phone is locked. An unlocked or compelled-unlock phone still gives the full logical set.",
+        "claim": "lockdown-blocks-profiles-and-wired"
+      },
+      {
+        "method": "css-deploy",
+        "keep": [
+          "realtimeloc",
+          "identity"
+        ],
+        "text": "2G is off, so downgrade simulators fail. Simulators that work on 4G and 5G still pull the handset identifiers.",
+        "claim": "lockdown-restriction-set"
+      }
+    ],
+    "claims": [
+      "lockdown-no-known-compromise",
+      "lockdown-blastpass-confirmed",
+      "lockdown-restriction-set",
+      "lockdown-blocks-profiles-and-wired",
+      "lockdown-fake-ui-poc",
+      "lockdown-notifications-low-forensic-value",
+      "android-advanced-protection-scope",
+      "grapheneos-cellebrite-matrix"
+    ],
+    "caveat": "Turning it on after compromise removes nothing. A 2023 proof of concept faked the Lockdown Mode interface on an already-owned phone."
+  },
+  {
+    "id": "encrypted-local-backup",
+    "name": "Set a password on the phone backup",
+    "theaters": [
+      "proximate"
+    ],
+    "desc": "Set a password on the iTunes or Finder backup. Without one, a forensic tool sets its own value and pulls the keychain out of the backup. Elcomsoft uses 123; Cellebrite and MSAB use 1234. With a password you did not disclose, that path closes at roughly 0.05 guesses per second. It does nothing against a full file system or bootrom extraction.",
+    "cost": {
+      "capital": 0,
+      "friction": null,
+      "signal": null
+    },
+    "blocks": [],
+    "degrades": [
+      {
+        "method": "logical-extract",
+        "keep": [
+          "devicefiles"
+        ],
+        "text": "Camera roll, media and system logs still come out over AFC. Those need no backup password.",
+        "claim": "examiner-sets-own-backup-password"
+      }
+    ],
+    "claims": [
+      "ios-encrypted-backup-contents",
+      "examiner-sets-own-backup-password",
+      "ios-backup-brute-force-rate",
+      "pairing-record-acquisition",
+      "android-no-local-backup-equivalent"
+    ],
+    "caveat": "A weak backup password is worse than none. It moves the whole keychain from hardware protection to one guessable string."
+  },
+  {
+    "id": "fast-lock-long-passcode",
+    "name": "Lock the screen fast and use six digits",
+    "theaters": [
+      "proximate"
+    ],
+    "desc": "Set Auto-Lock to 30 seconds. Enrolling Face ID or Touch ID already forces Require Passcode to Immediately, so the grace period is zero. Use six digits, not four. Single-observation shoulder-surfing succeeds 34.9 percent of the time against four digits and 10.9 percent against six. The short window kills the unattended-phone install, not the in-hand one.",
+    "cost": {
+      "capital": 0,
+      "friction": null,
+      "signal": null
+    },
+    "blocks": [],
+    "degrades": [
+      {
+        "method": "brief-access",
+        "keep": [
+          "commscontent"
+        ],
+        "text": "Lock-screen notification previews still show message content. Installing a profile needs longer than thirty seconds of unlocked time.",
+        "claim": "ios-autolock-and-grace"
+      },
+      {
+        "method": "shoulder-surf",
+        "keep": [
+          "creds"
+        ],
+        "text": "Repeated observation still recovers six digits: 26.5 percent across multiple views. A concealed camera beats an eye at any length.",
+        "claim": "shoulder-surf-pin-length"
+      }
+    ],
+    "claims": [
+      "ios-autolock-and-grace",
+      "android-lock-defaults",
+      "shoulder-surf-pin-length",
+      "ios-inactivity-reboot"
+    ],
+    "caveat": "A shorter lock timer means more passcode entries in public. Weigh that against your real observation risk."
+  },
+  {
+    "id": "drop-sms-otp",
+    "name": "Take text-message and voice codes off your accounts",
+    "theaters": [
+      "proximate"
+    ],
+    "desc": "Register a passkey or hardware security key on every account that supports one, then delete the phone number as a second factor and as a recovery method. A SIM swap only yields account access where a code can still be delivered. Removing the number, not merely adding a stronger factor, is what closes that path. Apple accounts are the exception: at least one trusted phone number must stay on file.",
+    "cost": {
+      "capital": 60,
+      "friction": null,
+      "signal": null
+    },
+    "blocks": [],
+    "degrades": [
+      {
+        "method": "sim-swap",
+        "keep": [
+          "commscontent"
+        ],
+        "text": "The swap still delivers your inbound texts and calls to the attacker. With no code-bearing account left, it no longer produces a login.",
+        "claim": "nist-pstn-restricted-authenticator"
+      },
+      {
+        "method": "sms-blaster",
+        "keep": [
+          "creds"
+        ],
+        "text": "The false base station still injects a lure and a password can still be typed. A phishing-resistant key stops that password becoming a session.",
+        "claim": "cisa-phishing-resistant-mfa"
+      }
+    ],
+    "claims": [
+      "cisa-phishing-resistant-mfa",
+      "nist-pstn-restricted-authenticator",
+      "nist-restricted-csp-duties",
+      "apple-trusted-phone-required",
+      "google-discourages-sms-codes",
+      "ic3-sim-swap-2025",
+      "fcc-sim-swap-rules"
+    ],
+    "caveat": "Apple requires a trusted phone number, so the number stays a recovery path there and cannot be removed."
+  },
+  {
+    "id": "freeze-secondary-bureaus",
+    "name": "Freeze the records outside the big three bureaus",
+    "theaters": [
+      "proximate"
+    ],
+    "desc": "Place a free security freeze at NCTUE for telecom and utility accounts, ChexSystems for deposit accounts, Innovis, and LexisNexis Risk Solutions, which also covers SageStream. Each freeze restricts only that agency's own report. A freeze stops a report being furnished; it does not delete the file or stop non-FCRA data sales.",
+    "cost": {
+      "capital": 0,
+      "friction": null,
+      "signal": null
+    },
+    "blocks": [],
+    "degrades": [
+      {
+        "method": "credit-header",
+        "keep": [
+          "identity",
+          "homeaddr",
+          "household",
+          "financial"
+        ],
+        "text": "Header data is sold outside the consumer report, so a freeze does not touch it. Only the use of that identity to open an account is blocked.",
+        "claim": "fcra-freeze-statute"
+      }
+    ],
+    "claims": [
+      "fcra-freeze-statute",
+      "nctue-freeze",
+      "chexsystems-freeze",
+      "innovis-freeze",
+      "lexisnexis-sagestream-freeze",
+      "lexisnexis-optout-not-freeze",
+      "prescreen-optout"
+    ],
+    "caveat": "This raises the cost of acting on your data. It does not reduce what an adversary can collect."
+  },
+  {
+    "id": "claim-informed-delivery",
+    "name": "Register your own address for Informed Delivery",
+    "theaters": [
+      "proximate"
+    ],
+    "desc": "Create the USPS account for your address yourself and pass identity verification, so a stranger cannot quietly own the daily scan of your mail. Enrolment is not exclusive. Another adult at the address can still enrol, and USPS posts a welcome letter to the address when an account is created. Watch for that letter.",
+    "cost": {
+      "capital": 0,
+      "friction": null,
+      "signal": null
+    },
+    "blocks": [],
+    "degrades": [
+      {
+        "method": "trash-mail",
+        "keep": [
+          "homeaddr",
+          "financial",
+          "identity"
+        ],
+        "text": "Registering does not reserve the address. A second enrolment still returns scanned mailpiece exteriors, and the welcome letter is your only warning.",
+        "claim": "usps-unsubscribe-account-scope"
+      }
+    ],
+    "claims": [
+      "usss-informed-delivery-alert",
+      "usps-informed-delivery-proofing",
+      "usps-unsubscribe-account-scope"
+    ],
+    "caveat": "The USPS removal tool unsubscribes one account, not the address. No self-service address-level block is documented."
+  },
+  {
+    "id": "destroy-paper-and-drives",
+    "name": "Destroy paper and drives before they leave the house",
+    "theaters": [
+      "proximate"
+    ],
+    "desc": "Shred anything carrying your name or an account number at DIN 66399 level P-4 or finer, and destroy retired drives rather than wiping them. Greenwood governs government searches only and leaves a private collector untouched. NIST SP 800-88r2 treats cryptographic erase as a purge technique and rules out clearing paper entirely.",
+    "cost": {
+      "capital": 150,
+      "friction": null,
+      "signal": null
+    },
+    "blocks": [],
+    "degrades": [
+      {
+        "method": "trash-mail",
+        "keep": [
+          "homeaddr"
+        ],
+        "text": "Statements, offers and labels come out as unreadable particles, so no name, account number or balance survives. The bin still sits at your address.",
+        "claim": "nsa-shred-particle-size"
+      }
+    ],
+    "claims": [
+      "greenwood-1988",
+      "state-constitutions-depart-from-greenwood",
+      "nist-80088r2-final",
+      "nsa-shred-particle-size",
+      "din66399-iso21964",
+      "ftc-disposal-rule",
+      "documented-dumpster-recovery",
+      "prescreen-optout"
+    ],
+    "caveat": "Parcel labels, pharmacy bags and packaging still carry your name unless they go through the same shredder."
   }
 ],
 
@@ -6093,7 +6386,8 @@ Please treat this as a renewed request and confirm in writing the disposition of
       "daniels-demand",
       "freeze-prescreen",
       "acp-enroll",
-      "entity-titling"
+      "entity-titling",
+      "freeze-secondary-bureaus"
     ],
     "briefClaims": [
       "adtech-location-supply-chain-xmode",
@@ -6257,7 +6551,8 @@ Please treat this as a renewed request and confirm in writing the disposition of
       "daniels-demand",
       "entity-titling",
       "face-suppress",
-      "email-compartment"
+      "email-compartment",
+      "freeze-secondary-bureaus"
     ],
     "briefClaims": [
       "identity-ch-01",
@@ -6326,7 +6621,9 @@ Please treat this as a renewed request and confirm in writing the disposition of
       "no-cloud-sync",
       "bfu-discipline",
       "detection-workflow",
-      "duress-credential"
+      "duress-credential",
+      "lockdown-mode",
+      "encrypted-local-backup"
     ],
     "briefClaims": [
       "endpoint-ios-pairing-01",
@@ -6396,7 +6693,9 @@ Please treat this as a renewed request and confirm in writing the disposition of
       "duress-credential",
       "no-recall",
       "bitlocker-pin",
-      "vehicle-hygiene"
+      "vehicle-hygiene",
+      "lockdown-mode",
+      "encrypted-local-backup"
     ],
     "briefClaims": [
       "forensics-bfu-afu-key-hierarchy",
@@ -6462,7 +6761,9 @@ Please treat this as a renewed request and confirm in writing the disposition of
       "rf-silence",
       "separate-number",
       "relay-calls",
-      "metadata-resistant"
+      "metadata-resistant",
+      "lockdown-mode",
+      "drop-sms-otp"
     ],
     "briefClaims": [
       "signals-pen-trap-threshold",
@@ -6531,7 +6832,9 @@ Please treat this as a renewed request and confirm in writing the disposition of
       "rf-silence",
       "separate-number",
       "relay-calls",
-      "metadata-resistant"
+      "metadata-resistant",
+      "lockdown-mode",
+      "drop-sms-otp"
     ],
     "briefClaims": [
       "signals-title-iii-threshold",
@@ -6597,7 +6900,8 @@ Please treat this as a renewed request and confirm in writing the disposition of
       "private-relay",
       "entity-titling",
       "face-suppress",
-      "content-block"
+      "content-block",
+      "freeze-secondary-bureaus"
     ],
     "briefClaims": [
       "adtech-location-supply-chain-xmode",
@@ -6671,7 +6975,9 @@ Please treat this as a renewed request and confirm in writing the disposition of
       "rf-silence",
       "separate-number",
       "relay-calls",
-      "metadata-resistant"
+      "metadata-resistant",
+      "lockdown-mode",
+      "drop-sms-otp"
     ],
     "briefClaims": [
       "telephony-sat-01",
@@ -6747,7 +7053,9 @@ Please treat this as a renewed request and confirm in writing the disposition of
       "no-cloud-sync",
       "mac-rotation",
       "ble-hygiene",
-      "network-reset"
+      "network-reset",
+      "lockdown-mode",
+      "fast-lock-long-passcode"
     ],
     "briefClaims": [],
     "residualClaims": [],
@@ -6821,7 +7129,10 @@ Please treat this as a renewed request and confirm in writing the disposition of
       "network-reset",
       "credential-rotation",
       "acp-enroll",
-      "entity-titling"
+      "entity-titling",
+      "fast-lock-long-passcode",
+      "claim-informed-delivery",
+      "destroy-paper-and-drives"
     ],
     "briefClaims": [],
     "residualClaims": [],
@@ -6899,7 +7210,9 @@ Please treat this as a renewed request and confirm in writing the disposition of
       "acr-off",
       "att-deny",
       "tracker-scan",
-      "clean-provision"
+      "clean-provision",
+      "lockdown-mode",
+      "fast-lock-long-passcode"
     ],
     "briefClaims": [],
     "residualClaims": [],
@@ -7033,7 +7346,8 @@ Please treat this as a renewed request and confirm in writing the disposition of
       "session-audit",
       "att-deny",
       "unique-site-passwords",
-      "passkey-drop-password"
+      "passkey-drop-password",
+      "lockdown-mode"
     ],
     "briefClaims": [],
     "residualClaims": [],
@@ -7108,7 +7422,8 @@ Please treat this as a renewed request and confirm in writing the disposition of
       "face-suppress",
       "daniels-demand",
       "freeze-prescreen",
-      "protective-order"
+      "protective-order",
+      "freeze-secondary-bureaus"
     ],
     "briefClaims": [],
     "residualClaims": [],
@@ -20067,6 +20382,893 @@ Please treat this as a renewed request and confirm in writing the disposition of
     "verdict": "UNREVIEWED",
     "short": "cname-cloaking-defeats-hostname-lists",
     "currency": "current"
+  },
+  {
+    "id": "lockdown-no-known-compromise",
+    "statement": "On 27 March 2026 Apple stated it is not aware of any successful mercenary spyware attack against a Lockdown Mode-enabled device, and Amnesty International's Donncha O Cearbhaill said the same.",
+    "detail": "Apple spokesperson Sarah O'Rourke gave the statement to TechCrunch on 27 March 2026, restating a claim Apple first made about a year after Lockdown Mode shipped in 2022. Amnesty's Security Lab lead independently confirmed they have seen no evidence of an iPhone compromised by mercenary spyware with Lockdown Mode enabled. The same report notes Google researchers observed spyware that aborts infection when it detects Lockdown Mode. The article itself carries the qualifier that a bypass may have occurred without either Apple or independent investigators catching it.",
+    "sourceClass": "secondary",
+    "sourceUrls": [
+      "https://www.techcrunch.com/2026/03/27/apple-says-no-one-using-lockdown-mode-has-been-hacked-with-spyware/"
+    ],
+    "asOf": "2026-08-18",
+    "volatility": "medium",
+    "caveats": "This is absence of observed failure over four years, not proof of impossibility. Lockdown Mode users are a small, self-selected population, which weakens the sample. Apple has a commercial interest in the claim; the Amnesty corroboration is what gives it weight.",
+    "recheckBy": "2026-11-30",
+    "theater": "device",
+    "domain": "control-research",
+    "verdict": "UNREVIEWED",
+    "short": "lockdown-no-known-compromise",
+    "currency": "current"
+  },
+  {
+    "id": "lockdown-blastpass-confirmed",
+    "statement": "Citizen Lab reported on 7 September 2023 that Apple's Security Engineering and Architecture team confirmed Lockdown Mode blocks the BLASTPASS zero-click chain (CVE-2023-41064, CVE-2023-41061).",
+    "detail": "BLASTPASS was captured in the wild on a Washington DC-based civil society organisation employee's iPhone. Delivery was PassKit attachments containing malicious images, sent over iMessage from an attacker-controlled account. Citizen Lab's wording: 'We believe, and Apple's Security Engineering and Architecture team has confirmed to us, that Lockdown Mode blocks this particular attack.' This is the clearest documented case of Lockdown Mode defeating a specific NSO Group chain.",
+    "sourceClass": "primary",
+    "sourceUrls": [
+      "https://citizenlab.ca/2023/09/blastpass-nso-group-iphone-zero-click-zero-day-exploit-captured-in-the-wild/"
+    ],
+    "asOf": "2026-08-18",
+    "volatility": "medium",
+    "caveats": "Confirmation is for one chain, not a general property. The mechanism is that Lockdown Mode blocks most iMessage attachment types, so the exploit never reaches the parser.",
+    "recheckBy": "2026-11-30",
+    "theater": "device",
+    "domain": "control-research",
+    "verdict": "UNREVIEWED",
+    "short": "lockdown-blastpass-confirmed",
+    "currency": "current"
+  },
+  {
+    "id": "lockdown-restriction-set",
+    "statement": "Apple's current Lockdown Mode documentation lists blocking of most message attachment types, JIT JavaScript and complex web technologies, unsolicited FaceTime and service invitations, Game Center, shared albums, 2G and 3G cellular, joining non-secure Wi-Fi, and configuration profile installation.",
+    "detail": "Verified against Apple's About Lockdown Mode support article and the Apple Platform Security guide entry. Phone calls, plain text messages and Emergency SOS are unaffected. Location data is stripped from shared photos. Baseline is iOS 16 / iPadOS 16 / macOS 13 / watchOS 10, with additional protections in iOS 17 / iPadOS 17 / macOS 14 and watchOS 10.1 and later.",
+    "sourceClass": "primary",
+    "sourceUrls": [
+      "https://support.apple.com/en-us/105120",
+      "https://support.apple.com/guide/security/lockdown-mode-security-sec2437264f0/web"
+    ],
+    "asOf": "2026-08-18",
+    "volatility": "medium",
+    "caveats": "Apple's Personal Safety guide gives a shorter list than the 105120 support article and does not mention 2G. Treat the 105120 list as the fuller one. Apple does not publish a per-release changelog of Lockdown Mode restrictions, so drift between releases is hard to track.",
+    "recheckBy": "2026-11-30",
+    "theater": "device",
+    "domain": "control-research",
+    "verdict": "UNREVIEWED",
+    "short": "lockdown-restriction-set",
+    "currency": "current"
+  },
+  {
+    "id": "lockdown-blocks-profiles-and-wired",
+    "statement": "Apple states that under Lockdown Mode configuration profiles cannot be installed, the device cannot enrol into MDM, and wired connections with a computer or accessory are blocked whenever the device is locked.",
+    "detail": "Quoted from Apple's Personal Safety guide: 'Configuration profiles can't be installed, and the device is unable to enroll into mobile device management (MDM) while Lockdown Mode is turned on' and 'Connections with a computer or accessory are blocked when the device is locked.' The second is a stronger gate than USB Restricted Mode, which admits connections for one hour after lock.",
+    "sourceClass": "primary",
+    "sourceUrls": [
+      "https://support.apple.com/en-us/guide/personal-safety/ipsd5baf79d0/web",
+      "https://support.apple.com/en-us/105120"
+    ],
+    "asOf": "2026-08-18",
+    "volatility": "medium",
+    "caveats": "The wired block is conditioned on the device being locked. An unlocked phone, or one unlocked under compulsion, is still connectable.",
+    "recheckBy": "2026-11-30",
+    "theater": "device",
+    "domain": "control-research",
+    "verdict": "UNREVIEWED",
+    "short": "lockdown-blocks-profiles-and-wired",
+    "currency": "current"
+  },
+  {
+    "id": "lockdown-fake-ui-poc",
+    "statement": "In December 2023 Jamf Threat Labs published a post-exploitation proof of concept that renders a fake Lockdown Mode interface on an already-compromised iPhone, so the user believes protection is active when it is not.",
+    "detail": "The technique is post-exploitation only: it presupposes code execution on the device. It hooks the functions that report Lockdown Mode state and the reboot path, so toggling Lockdown Mode appears to succeed without a real restart. This is the documented limit of Lockdown Mode as a remediation rather than a prophylactic.",
+    "sourceClass": "secondary",
+    "sourceUrls": [
+      "https://www.jamf.com/blog/fake-lockdown-mode/",
+      "https://securityaffairs.com/155317/security/fake-lockdown-mode.html"
+    ],
+    "asOf": "2026-08-18",
+    "volatility": "medium",
+    "caveats": "Vendor research, not peer reviewed, and Jamf sells mobile security. The dependency on prior compromise means it does not weaken Lockdown Mode enabled before targeting.",
+    "recheckBy": "2026-11-30",
+    "theater": "device",
+    "domain": "control-research",
+    "verdict": "UNREVIEWED",
+    "short": "lockdown-fake-ui-poc",
+    "currency": "current"
+  },
+  {
+    "id": "lockdown-notifications-low-forensic-value",
+    "statement": "Lockdown Mode surfaces 'Lockdown Mode blocked' notifications naming a contact, but Apple has declined to explain on the record what they indicate, and messages often still deliver.",
+    "detail": "TechCrunch reported on 13 March 2025 that users see notifications such as 'Lockdown Mode blocked [name] from contacting you' triggered by ordinary events: iMessage stickers, Focus Sharing, Apple Music share control, or simply viewing a contact. Runa Sandvik is quoted: 'I don't think these messages are helpful. They do not include any context and are not actionable.' Notifications appear only to the recipient, so a sender learns nothing.",
+    "sourceClass": "secondary",
+    "sourceUrls": [
+      "https://techcrunch.com/2025/03/13/apples-lockdown-mode-is-good-for-security-but-its-notifications-are-baffling/"
+    ],
+    "asOf": "2026-08-18",
+    "volatility": "medium",
+    "caveats": "Often misstated as 'Lockdown Mode logs attack attempts'. It does not produce an analyst-usable log. Treat a notification as noise absent corroborating artefacts.",
+    "recheckBy": "2026-11-30",
+    "theater": "device",
+    "domain": "control-research",
+    "verdict": "UNREVIEWED",
+    "short": "lockdown-notifications-low-forensic-value",
+    "currency": "current"
+  },
+  {
+    "id": "android-advanced-protection-scope",
+    "statement": "Android 16 Advanced Protection, announced by Google in May 2025, bundles 2G blocking, memory tagging, Chrome JavaScript restriction, sideload blocking, theft and offline device lock, plus USB data blocking while locked, intrusion logging and a 72-hour inactivity reboot delivered later in 2025.",
+    "detail": "Google's Security Blog announced the mode with a core suite at Android 16 launch and named Intrusion Logging, USB protection, disabling auto-reconnect to insecure networks, and Phone by Google scam detection as later-2025 additions. Secondary coverage enumerates the launch set. Memory Tagging Extension requires ARMv9 hardware, in practice Pixel 8 and later, so the hardware-backed part of the parity is not universal.",
+    "sourceClass": "primary",
+    "sourceUrls": [
+      "https://security.googleblog.com/2025/05/advanced-protection-mobile-devices.html",
+      "https://www.androidpolice.com/android-16-advanced-protection-mode-detailed/"
+    ],
+    "asOf": "2026-08-18",
+    "volatility": "medium",
+    "caveats": "Google's own announcement does not enumerate the full feature list; the itemised list comes from secondary reporting. Advanced Protection blocks USB data while locked, but Apple's Lockdown Mode also blocks message attachments and JIT, which Advanced Protection does not. The two are comparable in intent, not identical in coverage.",
+    "recheckBy": "2026-11-30",
+    "theater": "device",
+    "domain": "control-research",
+    "verdict": "UNREVIEWED",
+    "short": "android-advanced-protection-scope",
+    "currency": "current"
+  },
+  {
+    "id": "grapheneos-cellebrite-matrix",
+    "statement": "Cellebrite Premium Android support matrices leaked from July 2024 and February 2025 name GrapheneOS on Pixel as unsupported, and it is the only third-party OS the documentation names.",
+    "detail": "The matrices circulated publicly and were analysed on the Privacy Guides forum and by Osservatorio Nessuno. GrapheneOS states its devices remain unexploitable unless missing patches from 2022, and that a locked GrapheneOS device returns from AFU to BFU after 18 hours by default. GrapheneOS documents an 18-hour default auto-reboot timer (configurable 10 minutes to 72 hours), USB-C set to charging-only when locked by default, PIN scrambling, a duress PIN that wipes the device, and hardware MTE enabled in hardened_malloc and kernel allocators.",
+    "sourceClass": "secondary",
+    "sourceUrls": [
+      "https://discuss.privacyguides.net/t/updated-cellebrite-google-pixel-matrix-leak-february-2025/25911",
+      "https://grapheneos.org/features"
+    ],
+    "asOf": "2026-08-18",
+    "volatility": "medium",
+    "caveats": "The matrices are leaked, undated internally in public copies, and cannot be authenticated by me. GrapheneOS's own characterisation of them is a project claim. Cellebrite Advanced Services capability is not reflected in customer-facing matrices.",
+    "recheckBy": "2026-11-30",
+    "theater": "device",
+    "domain": "control-research",
+    "verdict": "UNREVIEWED",
+    "short": "grapheneos-cellebrite-matrix",
+    "currency": "current"
+  },
+  {
+    "id": "ios-encrypted-backup-contents",
+    "statement": "Apple states that an encrypted local backup includes saved passwords, Wi-Fi settings, website history, Health data and call history, none of which an unencrypted backup contains.",
+    "detail": "From Apple's support article on encrypting iPhone backups. Elcomsoft's forensic account adds the mechanism: the keychain is physically present in both encrypted and unencrypted backups, but in an unencrypted backup keychain records are wrapped to a hardware key and cannot be decrypted off the originating device. Setting a backup password re-wraps them to the password.",
+    "sourceClass": "primary",
+    "sourceUrls": [
+      "https://support.apple.com/en-us/108353",
+      "https://blog.elcomsoft.com/2024/04/all-you-wanted-to-know-about-ios-backups/"
+    ],
+    "asOf": "2026-08-18",
+    "volatility": "medium",
+    "caveats": "This cuts both ways and is routinely misstated. An encrypted backup contains strictly more sensitive material than a plain one. The security benefit exists only when the password is strong and not disclosed.",
+    "recheckBy": "2026-11-30",
+    "theater": "device",
+    "domain": "control-research",
+    "verdict": "UNREVIEWED",
+    "short": "ios-encrypted-backup-contents",
+    "currency": "current"
+  },
+  {
+    "id": "examiner-sets-own-backup-password",
+    "statement": "When no backup password is set, forensic tools set their own known value to force keychain material into the backup: Elcomsoft iOS Forensic Toolkit uses 123, Cellebrite UFED and MSAB XRY use 1234.",
+    "detail": "Documented in Elcomsoft's April 2024 survey of iOS backups, which lists the standard temporary passwords used by mainstream tools including 12345, 123456, mag123 and oxygen. A user-set password the examiner does not hold closes this path; the examiner cannot substitute one without resetting all settings on the device, which requires the device passcode and destroys prior backups.",
+    "sourceClass": "vendor",
+    "sourceUrls": [
+      "https://blog.elcomsoft.com/2024/04/all-you-wanted-to-know-about-ios-backups/"
+    ],
+    "asOf": "2026-08-18",
+    "volatility": "medium",
+    "caveats": "Vendor claim about the vendor's own tool and about competitors' tools. Cellebrite and MSAB have not published confirmation. The mechanism is well established in practitioner literature but the specific default strings are single-sourced.",
+    "recheckBy": "2026-11-30",
+    "theater": "device",
+    "domain": "control-research",
+    "verdict": "UNREVIEWED",
+    "short": "examiner-sets-own-backup-password",
+    "currency": "current"
+  },
+  {
+    "id": "ios-backup-brute-force-rate",
+    "statement": "Since iOS 10.2 Apple hardened the backup password KDF such that Elcomsoft measures roughly 0.05 password guesses per second on CPU, about five to six per minute, with GPU acceleration yielding only a few per second.",
+    "detail": "Elcomsoft's January 2023 brute-force comparison gives 0.05 p/s for iOS 10.2 and later, against 150,000 p/s on GPU for iOS 9 backups and 7,100 p/s for MS Office 2013. Apple made this change after a September 2016 flaw in iOS 10.0 allowed 6 million guesses per second on CPU. At these rates an offline attack on anything above a short dictionary word is not economic.",
+    "sourceClass": "vendor",
+    "sourceUrls": [
+      "https://blog.elcomsoft.com/2023/01/use-the-brute-force-luke/",
+      "https://blog.elcomsoft.com/2016/09/ios-10-security-weakness-discovered-backup-passwords-much-easier-to-break/"
+    ],
+    "asOf": "2026-08-18",
+    "volatility": "medium",
+    "caveats": "Vendor benchmark, hardware not fully specified in the source, and 2023 rather than 2025-2026. GPU figures are given qualitatively. The order of magnitude is consistent across practitioner sources; the exact figure is not independently verified.",
+    "recheckBy": "2026-11-30",
+    "theater": "device",
+    "domain": "control-research",
+    "verdict": "UNREVIEWED",
+    "short": "ios-backup-brute-force-rate",
+    "currency": "current"
+  },
+  {
+    "id": "pairing-record-acquisition",
+    "statement": "A lockdown (pairing) record taken from a computer the phone has trusted lets an examiner establish a session with a locked iPhone and run a logical extraction without the passcode or biometrics.",
+    "detail": "Elcomsoft documents the mechanism and its erosion: iOS 11.3 introduced expiry, requiring the device to be unlocked while connected at least once a week for a locked device to keep communicating with USB accessories. A factory reset or Reset Network Settings invalidates all pairing records, and has since iOS 8. A pairing record does not survive a BFU state, because the keys needed are not in memory before first unlock.",
+    "sourceClass": "vendor",
+    "sourceUrls": [
+      "https://blog.elcomsoft.com/2018/01/ios-11-3-adds-expiry-date-to-lockdown-pairing-records/",
+      "https://blog.elcomsoft.com/2016/11/forensic-implications-of-ios-lockdown-pairing-records/"
+    ],
+    "asOf": "2026-08-18",
+    "volatility": "medium",
+    "caveats": "The primary Elcomsoft write-ups are 2016 and 2018. I could not find a 2025-2026 primary source confirming current expiry behaviour on iOS 18 or 26. Treat the one-week figure as historical.",
+    "recheckBy": "2026-11-30",
+    "theater": "device",
+    "domain": "control-research",
+    "verdict": "UNREVIEWED",
+    "short": "pairing-record-acquisition",
+    "currency": "current"
+  },
+  {
+    "id": "ios-autolock-and-grace",
+    "statement": "iOS offers Auto-Lock at 30 seconds, 1, 2, 3, 4 and 5 minutes or Never, and Require Passcode at Immediately, 1 minute, 5 minutes, 15 minutes, 1 hour and 4 hours; enrolling Face ID or Touch ID forces Require Passcode to Immediately with no other option available.",
+    "detail": "Established by a DFIR Review peer-reviewed article testing iOS 14.4.2 with comparison against 12.4.8 and 13.5.1. The settings persist forensically at /private/var/mobile/Library/UserConfigurationProfiles/PublicInfo/PublicEffectiveUserSettings.plist, with Auto-Lock as maxInactivity and Require Passcode as maxGracePeriod, both in seconds under the restrictedValue key.",
+    "sourceClass": "primary",
+    "sourceUrls": [
+      "https://dfir.pubpub.org/pub/khnqi0ff/release/1"
+    ],
+    "asOf": "2026-08-18",
+    "volatility": "medium",
+    "caveats": "Tested on iOS 14. I could not confirm the option set or the biometric coupling is unchanged on iOS 18 or iOS 26. The practical consequence is that for the large majority of users with a biometric enrolled, the grace period is already zero and Auto-Lock is the only lever.",
+    "recheckBy": "2026-11-30",
+    "theater": "device",
+    "domain": "control-research",
+    "verdict": "UNREVIEWED",
+    "short": "ios-autolock-and-grace",
+    "currency": "current"
+  },
+  {
+    "id": "android-lock-defaults",
+    "statement": "AOSP ships a default screen-off timeout of 60000 ms and a default lock-after-timeout of 5000 ms, giving a stock Android device roughly a 65-second window between last touch and lock.",
+    "detail": "def_screen_off_timeout is 60000 in frameworks/base SettingsProvider defaults.xml. LockAfterTimeoutPreferenceController reads Settings.Secure.LOCK_SCREEN_LOCK_AFTER_TIMEOUT with a hardcoded fallback of 5000. Device policy can cap the maximum; when the admin limit leaves insufficient headroom the preference collapses to 'immediately' only.",
+    "sourceClass": "primary",
+    "sourceUrls": [
+      "https://github.com/aosp-mirror/platform_frameworks_base/blob/master/packages/SettingsProvider/res/values/defaults.xml",
+      "https://github.com/aosp-mirror/platform_packages_apps_settings/blob/master/src/com/android/settings/security/screenlock/LockAfterTimeoutPreferenceController.java"
+    ],
+    "asOf": "2026-08-18",
+    "volatility": "medium",
+    "caveats": "AOSP defaults. Samsung, Xiaomi and other OEMs override these and add settings such as 'Power button instantly locks'. Do not assume a shipped handset matches AOSP.",
+    "recheckBy": "2026-11-30",
+    "theater": "device",
+    "domain": "control-research",
+    "verdict": "UNREVIEWED",
+    "short": "android-lock-defaults",
+    "currency": "current"
+  },
+  {
+    "id": "shoulder-surf-pin-length",
+    "statement": "Aviv et al., ACSAC 2017, measured single-observation shoulder-surfing success at 34.92 percent for a 4-digit PIN and 10.86 percent for a 6-digit PIN, rising to 56.72 and 26.53 percent with multiple views.",
+    "detail": "Study design was a large controlled video experiment, n=1173 online plus 91 in-person participants, across five viewing angles and multiple phone sizes. Android 6-length patterns performed far worse: 64.20 percent single-view with visible lines, 35.28 percent with lines hidden, rising to 79.85 and 52.10 percent with multiple views. Far-left angles obscured touch timing and reduced attacker success.",
+    "sourceClass": "primary",
+    "sourceUrls": [
+      "https://arxiv.org/abs/1709.04959",
+      "https://arxiv.org/pdf/1709.04959"
+    ],
+    "asOf": "2026-08-18",
+    "volatility": "medium",
+    "caveats": "Video-based, not live, and lab conditions with a set sightline. Aviv's own follow-on work (ACSAC 2018) compares video to live simulation. These are upper bounds for a motivated single observer, not field rates, and they say nothing about a concealed camera, which recovers any PIN length.",
+    "recheckBy": "2026-11-30",
+    "theater": "device",
+    "domain": "control-research",
+    "verdict": "UNREVIEWED",
+    "short": "shoulder-surf-pin-length",
+    "currency": "current"
+  },
+  {
+    "id": "bitlocker-default-on-24h2",
+    "statement": "Windows 11 24H2 enables device encryption by default on clean installations and factory resets across all editions including Home, having dropped the earlier Modern Standby and hardware prerequisites; in-place upgrades of an unencrypted drive are not retroactively encrypted.",
+    "detail": "Documented in Elcomsoft's May 2025 forensic analysis and in contemporaneous reporting from May 2024 onward. Prior Device Encryption required soldered RAM, SSD or eMMC storage, and Modern Standby support. Recovery keys for Microsoft-account users upload automatically and are retrievable at account.microsoft.com/devices/recoverykey. Local-account setups do not get automatic encryption.",
+    "sourceClass": "vendor",
+    "sourceUrls": [
+      "https://blog.elcomsoft.com/2025/05/forensic-implications-of-bitlocker-by-default-in-windows-11-24h2/",
+      "https://www.tomshardware.com/software/windows/windows-11-24h2-will-enable-bitlocker-encryption-for-everyone-happens-on-both-clean-installs-and-reinstalls"
+    ],
+    "asOf": "2026-08-18",
+    "volatility": "medium",
+    "caveats": "I could not reach a Microsoft first-party document stating the 24H2 default change in these terms. The behaviour is well corroborated across forensic and trade sources but is not cited here to Microsoft.",
+    "recheckBy": "2026-11-30",
+    "theater": "device",
+    "domain": "control-research",
+    "verdict": "UNREVIEWED",
+    "short": "bitlocker-default-on-24h2",
+    "currency": "current"
+  },
+  {
+    "id": "bitlocker-tpm-pin-defeats-boot-attacks",
+    "statement": "As of May 2026 the bitpixie family (CVE-2023-21563, disclosed February 2023) still works against fully patched TPM-only BitLocker because most firmware still trusts the PCA 2011 certificate, and adding a pre-boot PIN defeats it along with bus sniffing, DMA and S3 TPM reset.",
+    "detail": "Elcomsoft's May 2026 review states TPM-only configurations are 'effectively extractable across the board' and that bitpixie, BitUnlocker and YellowKey continue to work because Microsoft's KB5025885 DBX revocation has not been mass-enforced. bitpixie requires physical access, USB or PXE boot, an older still-signed bootloader, and about five minutes. With TPM+PIN the TPM will not release the VMK, which removes the entire software boot-chain family. Residual threats named are live memory acquisition on a running machine, Microsoft account escrow, and faulTPM on AMD Zen 2 and Zen 3.",
+    "sourceClass": "vendor",
+    "sourceUrls": [
+      "https://blog.elcomsoft.com/2026/05/a-decade-of-bitlocker-vulnerabilities-whats-patched-whats-not-and-what-still-works/",
+      "https://neodyme.io/en/blog/bitlocker_screwed_without_a_screwdriver/",
+      "https://blog.syss.com/posts/bitpixie/"
+    ],
+    "asOf": "2026-08-18",
+    "volatility": "medium",
+    "caveats": "Elcomsoft sells BitLocker attack tooling, so treat the capability claims as vendor claims. The independent Neodyme and SySS write-ups corroborate bitpixie mechanics but predate the 2026 status assessment. I did not independently verify current DBX enforcement state.",
+    "recheckBy": "2026-11-30",
+    "theater": "device",
+    "domain": "control-research",
+    "verdict": "UNREVIEWED",
+    "short": "bitlocker-tpm-pin-defeats-boot-attacks",
+    "currency": "current"
+  },
+  {
+    "id": "bitlocker-msa-escrow",
+    "statement": "BitLocker recovery keys escrowed to a Microsoft account or Entra ID are retrievable by anyone controlling that account or holding a directory role as low as Global Reader, which returns full disk access with no cryptanalysis.",
+    "detail": "Elcomsoft's 2026 review calls this 'the operationally easiest path to full disk access on consumer Windows installations' and notes it bypasses BitLocker entirely. Automatic escrow has been the default behaviour of Device Encryption since Windows 8.1. For an adversary holding legal process, the target is Microsoft or the tenant, not the disk.",
+    "sourceClass": "vendor",
+    "sourceUrls": [
+      "https://blog.elcomsoft.com/2026/05/a-decade-of-bitlocker-vulnerabilities-whats-patched-whats-not-and-what-still-works/",
+      "https://blog.elcomsoft.com/2025/05/forensic-implications-of-bitlocker-by-default-in-windows-11-24h2/"
+    ],
+    "asOf": "2026-08-18",
+    "volatility": "medium",
+    "caveats": "The Global Reader detail is single-sourced to Elcomsoft. The general escrow behaviour is Microsoft-documented. Deleting the escrowed key from the Microsoft account is possible but is not the default and is not prompted.",
+    "recheckBy": "2026-11-30",
+    "theater": "device",
+    "domain": "control-research",
+    "verdict": "UNREVIEWED",
+    "short": "bitlocker-msa-escrow",
+    "currency": "current"
+  },
+  {
+    "id": "filevault-off-means-uid-only",
+    "statement": "Apple states that on Apple silicon and T2 Macs the data volume is always encrypted, but with FileVault off the volume encryption key is protected only by the hardware UID in the Secure Enclave, not by any user password.",
+    "detail": "From the Apple Platform Security guide. FileVault on a Mac with Apple silicon is implemented using Data Protection Class C with a volume key; all key handling occurs in the Secure Enclave and keys are never exposed to the CPU. Turning FileVault on binds the key to the user password combined with the hardware UID, and an anti-replay mechanism prevents the old UID-only key from decrypting the volume. The practical meaning of FileVault-off is that anyone who can boot the machine reads the disk.",
+    "sourceClass": "primary",
+    "sourceUrls": [
+      "https://support.apple.com/guide/security/volume-encryption-with-filevault-sec4c6dc1b6e/web"
+    ],
+    "asOf": "2026-08-18",
+    "volatility": "medium",
+    "caveats": "Frequently misstated as 'Apple silicon Macs are encrypted so FileVault is redundant'. Encryption at rest without a password binding is not a control against physical seizure.",
+    "recheckBy": "2026-11-30",
+    "theater": "device",
+    "domain": "control-research",
+    "verdict": "UNREVIEWED",
+    "short": "filevault-off-means-uid-only",
+    "currency": "current"
+  },
+  {
+    "id": "filevault-tahoe-default",
+    "statement": "macOS 26 Tahoe, released September 2025, turns FileVault on automatically when the user signs in with an Apple Account during setup and stores the recovery key in the end-to-end-encrypted Passwords app rather than in Apple-held iCloud escrow.",
+    "detail": "Reported by TidBITS on 17 September 2025, citing Ars Technica's Tahoe review. Users who create a local account without an Apple Account can still skip FileVault. Apple's enterprise release notes for Tahoe 26.0 confirm related changes: MDM recovery-key escrow rotates an existing key before escrow when a bootstrap token is present, and FileVault can now be unlocked over SSH after restart when Remote Login is enabled. Apple's October 2025 US Legal Process Guidelines do not list FileVault recovery keys among what Apple can produce.",
+    "sourceClass": "secondary",
+    "sourceUrls": [
+      "https://tidbits.com/2025/09/17/macos-26-tahoe-pushes-filevault-use/",
+      "https://support.apple.com/en-us/124963",
+      "https://www.apple.com/legal/privacy/law-enforcement-guidelines-us.pdf"
+    ],
+    "asOf": "2026-08-18",
+    "volatility": "medium",
+    "caveats": "Contested. Apple's own FileVault recovery-options help page still describes an 'allow my iCloud account to unlock my disk' option and does not mention Passwords or iCloud Keychain storage. The escrow-model change is reported by TidBITS and Ars Technica, not stated plainly by Apple. Verify on the specific machine before relying on it.",
+    "recheckBy": "2026-11-30",
+    "theater": "device",
+    "domain": "control-research",
+    "verdict": "UNREVIEWED",
+    "short": "filevault-tahoe-default",
+    "currency": "current"
+  },
+  {
+    "id": "apple-cannot-extract-device",
+    "statement": "Apple's Legal Process Guidelines published October 2025 state Apple has no access to a customer's passcode and cannot perform an iOS device data extraction for any device running iOS 8.0 or later.",
+    "detail": "Same document confirms Apple will produce iCloud backups on a search warrant, including Camera Roll photos and videos, device settings, app data, iMessage, SMS and MMS and voicemail. With Advanced Data Protection enabled Apple cannot decrypt Photos, iCloud Drive, Backup, Notes or Safari Bookmarks, leaving mail, contacts and calendars as what a warrant returns.",
+    "sourceClass": "primary",
+    "sourceUrls": [
+      "https://www.apple.com/legal/privacy/law-enforcement-guidelines-us.pdf"
+    ],
+    "asOf": "2026-08-18",
+    "volatility": "medium",
+    "caveats": "Statement of Apple's capability, not of what third-party forensic vendors can do to the same device.",
+    "recheckBy": "2026-11-30",
+    "theater": "device",
+    "domain": "control-research",
+    "verdict": "UNREVIEWED",
+    "short": "apple-cannot-extract-device",
+    "currency": "current"
+  },
+  {
+    "id": "ios-inactivity-reboot",
+    "statement": "iOS 18 introduced an inactivity reboot that restarts a device left locked, with the timer reduced from seven days in iOS 18.0 to 72 hours in iOS 18.1, returning data to the pre-first-unlock state.",
+    "detail": "Confirmed independently by Magnet Forensics and Hexordia in November 2024. The trigger depends only on lock state, not on network connectivity, charging or data activity. Magnet's guidance to examiners is that devices must be imaged as soon as possible because the reboot removes cached and volatile material.",
+    "sourceClass": "vendor",
+    "sourceUrls": [
+      "https://www.magnetforensics.com/blog/understanding-the-security-impacts-of-ios-18s-inactivity-reboot/",
+      "https://www.hexordia.com/blog/ios18-reboot"
+    ],
+    "asOf": "2026-08-18",
+    "volatility": "medium",
+    "caveats": "Included as context for auto-lock, not as an equivalent. Auto-lock governs minutes; inactivity reboot governs days. Android Advanced Protection added a comparable three-day reboot later in 2025.",
+    "recheckBy": "2026-11-30",
+    "theater": "device",
+    "domain": "control-research",
+    "verdict": "UNREVIEWED",
+    "short": "ios-inactivity-reboot",
+    "currency": "current"
+  },
+  {
+    "id": "android-no-local-backup-equivalent",
+    "statement": "Android has no meaningful equivalent to the iOS encrypted local backup: since Android 12, adb backup excludes app data by default for apps targeting API 31 or higher unless the app sets android:debuggable to true.",
+    "detail": "From Android's official behaviour-changes documentation for Android 12. The practical consequence is that the iOS backup-password control has no Android counterpart to configure. Android's protection of backed-up data sits in Google's cloud backup, which is encrypted with a key derived from the device lock-screen secret and held in a Titan-based hardware enclave, not in a user-set local backup password.",
+    "sourceClass": "primary",
+    "sourceUrls": [
+      "https://developer.android.com/about/versions/12/behavior-changes-12"
+    ],
+    "asOf": "2026-08-18",
+    "volatility": "medium",
+    "caveats": "I did not verify the current Google cloud backup key-escrow architecture against a 2025-2026 Google primary source; the design description dates from 2018 announcements.",
+    "recheckBy": "2026-11-30",
+    "theater": "device",
+    "domain": "control-research",
+    "verdict": "UNREVIEWED",
+    "short": "android-no-local-backup-equivalent",
+    "currency": "current"
+  },
+  {
+    "id": "cisa-phishing-resistant-mfa",
+    "statement": "CISA's October 2022 fact sheet 'Implementing Phishing-Resistant MFA' recognises only FIDO/WebAuthn and PKI-based MFA as phishing-resistant, and marks SMS or voice MFA as 'Vulnerable to phishing, SS7, and SIM swap attacks' that 'should only be used as a last resort MFA option'.",
+    "detail": "Retrieved the fact sheet PDF from cisa.gov. Its comparison table lists FIDO/WebAuthn and PKI-based MFA in the phishing-resistant tier, and states of FIDO/WebAuthn that 'Push bombing, SS7, and SIM swap attacks are not applicable'. SMS/voice is placed in the weakest tier and described as a temporary measure while an organisation transitions to stronger MFA.",
+    "sourceClass": "primary",
+    "sourceUrls": [
+      "https://www.cisa.gov/sites/default/files/publications/fact-sheet-implementing-phishing-resistant-mfa-508c.pdf"
+    ],
+    "asOf": "2026-08-18",
+    "volatility": "medium",
+    "caveats": "Written for enterprise deployment, not for individuals, and not reissued since 2022. It is guidance, not a rule; nothing in it obliges a consumer platform to drop SMS.",
+    "recheckBy": "2026-11-30",
+    "theater": "device",
+    "domain": "control-research",
+    "verdict": "UNREVIEWED",
+    "short": "cisa-phishing-resistant-mfa",
+    "currency": "current"
+  },
+  {
+    "id": "nist-pstn-restricted-authenticator",
+    "statement": "NIST SP 800-63B-4, the version dated 26 August 2025, makes out-of-band authentication over the public switched telephone network the single restricted authenticator in the guideline: 'Use of the PSTN for out-of-band verification is restricted as described in this section and SHALL satisfy the requirements of Sec. 3.2.9.'",
+    "detail": "Downloaded the published HTML of SP 800-63B-4 from the usnistgov/800-63-4 nist-pages branch and read Sec. 3.1.3.3 and Sec. 3.2.9 in full. Sec. 3.2.9 states: 'At the time of publication of these guidelines, there is one restricted authenticator: the use of the PSTN for out-of-band authentication, as described in Sec. 3.1.3.3.' Sec. 3.1.3.3 also requires that setting or changing the pre-registered telephone number be treated as binding a new authenticator, and says verifiers SHOULD consider 'device swap, SIM change, number porting, other abnormal behavior' before sending a secret over the PSTN.",
+    "sourceClass": "primary",
+    "sourceUrls": [
+      "https://pages.nist.gov/800-63-4/sp800-63b.html",
+      "https://csrc.nist.gov/pubs/sp/800/63/b/4/final",
+      "https://raw.githubusercontent.com/usnistgov/800-63-4/nist-pages/sp800-63b.html"
+    ],
+    "asOf": "2026-08-18",
+    "volatility": "medium",
+    "caveats": "Restricted does not mean prohibited. SP 800-63 binds federal agencies and their credential service providers; it has no direct force over Apple, Google or a bank. NIST states it 'may adjust the restricted status' as the threat landscape changes.",
+    "recheckBy": "2026-11-30",
+    "theater": "device",
+    "domain": "control-research",
+    "verdict": "UNREVIEWED",
+    "short": "nist-pstn-restricted-authenticator",
+    "currency": "current"
+  },
+  {
+    "id": "nist-restricted-csp-duties",
+    "statement": "SP 800-63B-4 Sec. 3.2.9 requires a credential service provider that accepts a restricted authenticator to offer at least one unrestricted alternative at the required AAL, give subscribers meaningful notice of the risk, address the risk in its risk assessment, and publish a migration plan in its Digital Identity Acceptance Statement.",
+    "detail": "Read verbatim from Sec. 3.2.9 of the published SP 800-63B-4 HTML. The four duties are given as a SHALL list. The section also states that if the relying party finds the risk unacceptable 'the restricted authenticator SHALL NOT be used, and an alternative authenticator type SHALL be used'.",
+    "sourceClass": "primary",
+    "sourceUrls": [
+      "https://pages.nist.gov/800-63-4/sp800-63b.html"
+    ],
+    "asOf": "2026-08-18",
+    "volatility": "medium",
+    "caveats": "This is the strongest current US government statement that SMS is on a deprecation path, and it is routinely misreported as a ban. It obliges federal CSPs only.",
+    "recheckBy": "2026-11-30",
+    "theater": "device",
+    "domain": "control-research",
+    "verdict": "UNREVIEWED",
+    "short": "nist-restricted-csp-duties",
+    "currency": "current"
+  },
+  {
+    "id": "apple-trusted-phone-required",
+    "statement": "Apple's own documentation, last updated 10 April 2026, states 'To use two-factor authentication, you need at least one trusted phone number on file where you can receive verification codes', so an Apple Account cannot have the telephone path removed entirely.",
+    "detail": "Read Apple support article 122621 ('About trusted phone numbers and trusted devices for Apple Account'). Numbers can be added and removed at account.apple.com, but the requirement for at least one on file is stated flatly. Apple's separate security-keys article (102637) requires two FIDO-certified keys and two-factor authentication already enabled; it does not say the trusted phone number requirement is lifted, and warns that losing all trusted devices and keys can lock the account permanently.",
+    "sourceClass": "vendor",
+    "sourceUrls": [
+      "https://support.apple.com/en-us/122621",
+      "https://support.apple.com/en-us/102637"
+    ],
+    "asOf": "2026-08-18",
+    "volatility": "medium",
+    "caveats": "Apple's normal second factor is a push code to a trusted device, not SMS, so day-to-day exposure is lower than the requirement suggests. The residual risk is the recovery path, not the login path. I did not test in a live account whether the last number can be deleted in the UI.",
+    "recheckBy": "2026-11-30",
+    "theater": "device",
+    "domain": "control-research",
+    "verdict": "UNREVIEWED",
+    "short": "apple-trusted-phone-required",
+    "currency": "current"
+  },
+  {
+    "id": "google-discourages-sms-codes",
+    "statement": "Google's own 2-Step Verification help page lists passkeys, security keys, Google prompts, authenticator apps, QR codes, backup codes and text or voice codes, and warns that 'verification codes sent by texts or calls can be vulnerable to phone number-based hacks'.",
+    "detail": "Read support.google.com/accounts/answer/185839. Google's Advanced Protection Program page states that 'Advanced Protection requires security keys or passkeys for sign in' and that with the programme on, 'If you lose access to your account, account recovery requires extra steps'. Together these are Google documenting that a key-only sign-in configuration is supported.",
+    "sourceClass": "vendor",
+    "sourceUrls": [
+      "https://support.google.com/accounts/answer/185839",
+      "https://support.google.com/accounts/answer/7519408",
+      "https://landing.google.com/advancedprotection/"
+    ],
+    "asOf": "2026-08-18",
+    "volatility": "medium",
+    "caveats": "Neither page states in terms that the phone number is deleted from the account, only that it is not the sign-in factor. A recovery phone number can remain on the profile and is a separate setting from the 2SV second step.",
+    "recheckBy": "2026-11-30",
+    "theater": "device",
+    "domain": "control-research",
+    "verdict": "UNREVIEWED",
+    "short": "google-discourages-sms-codes",
+    "currency": "current"
+  },
+  {
+    "id": "ic3-sim-swap-2025",
+    "statement": "The FBI IC3 2025 Internet Crime Report records 971 SIM swap complaints with $17,366,758 in reported losses, against 1,008,597 complaints and $20.877 billion in losses across all crime types.",
+    "detail": "Read the 2025 IC3 annual report PDF. IC3 defines SIM swap as 'The use of unsophisticated social engineering techniques against mobile service providers to transfer a victim's phone service to a mobile device in the criminal's possession.'",
+    "sourceClass": "primary",
+    "sourceUrls": [
+      "https://www.ic3.gov/AnnualReport/Reports/2025_IC3Report.pdf"
+    ],
+    "asOf": "2026-08-18",
+    "volatility": "medium",
+    "caveats": "IC3 counts self-reported complaints, not incidents. SIM swap is heavily under-reported and is often filed under the downstream crime, so 971 is a floor and not a prevalence estimate.",
+    "recheckBy": "2026-11-30",
+    "theater": "device",
+    "domain": "control-research",
+    "verdict": "UNREVIEWED",
+    "short": "ic3-sim-swap-2025",
+    "currency": "current"
+  },
+  {
+    "id": "fcc-sim-swap-rules",
+    "statement": "The FCC's SIM-swap and port-out order (FCC 23-95, published in the Federal Register on 8 December 2023, amending 47 CFR Parts 52 and 64) requires wireless providers to use secure customer authentication before a SIM change or port-out, to notify the customer immediately, to offer a free account lock, and to retain SIM-change records for three years.",
+    "detail": "Read the Federal Register document for the Report and Order. The FCC declined to prescribe particular authentication methods, leaving carriers discretion. Public Notice DA 24-649, released 5 July 2024, states that compliance with the rules in their entirety will not be required until OMB completes review of the associated information collections, listing 47 CFR 64.2010(h)(2)-(6), (h)(8) and (h)(9).",
+    "sourceClass": "primary",
+    "sourceUrls": [
+      "https://www.federalregister.gov/documents/2023/12/08/2023-26338/protecting-consumers-from-sim-swap-and-port-out-fraud",
+      "https://docs.fcc.gov/public/attachments/DA-24-649A1.pdf"
+    ],
+    "asOf": "2026-08-18",
+    "volatility": "medium",
+    "caveats": "I could not retrieve a later FCC notice confirming that full compliance is now in force; fcc.gov returned 403 to the fetcher. Treat the free account lock as widely offered in practice by the major carriers rather than as a verified enforced obligation.",
+    "recheckBy": "2026-11-30",
+    "theater": "device",
+    "domain": "control-research",
+    "verdict": "UNREVIEWED",
+    "short": "fcc-sim-swap-rules",
+    "currency": "current"
+  },
+  {
+    "id": "fcra-freeze-statute",
+    "statement": "15 U.S.C. 1681c-1(i) requires a consumer reporting agency described in 15 U.S.C. 1681a(p) to place a security freeze free of charge within 1 business day of a telephone or secure electronic request and 3 business days of a mailed request, and to lift it within 1 hour or 3 business days respectively.",
+    "detail": "Read the statute text. A security freeze is defined as 'a restriction that prohibits a consumer reporting agency from disclosing the contents of a consumer report ... to any person requesting the consumer report'. The federal deadlines attach to the section 1681a(p) nationwide agencies. The CFPB's 2025 Consumer Reporting Company List, published 29 January 2025, names only Equifax, TransUnion and Experian as 'the three nationwide consumer reporting companies'.",
+    "sourceClass": "primary",
+    "sourceUrls": [
+      "https://www.law.cornell.edu/uscode/text/15/1681c-1",
+      "https://www.consumerfinance.gov/data-research/research-reports/2025-consumer-reporting-company-list/"
+    ],
+    "asOf": "2026-08-18",
+    "volatility": "medium",
+    "caveats": "This is the point most often got wrong. The federal one-business-day deadline does not clearly bind NCTUE, ChexSystems, Innovis or SageStream, because the CFPB does not list them among the three nationwide agencies. Their freezes run on state law and on their own published policy, and their stated turnarounds are slower.",
+    "recheckBy": "2026-11-30",
+    "theater": "device",
+    "domain": "control-research",
+    "verdict": "UNREVIEWED",
+    "short": "fcra-freeze-statute",
+    "currency": "current"
+  },
+  {
+    "id": "nctue-freeze",
+    "statement": "NCTUE holds telecommunications, pay TV and utility account records reported by member companies, its consumer data is managed by Equifax, and a security freeze is free through nctueconsumerportal.com or 1-866-349-5355.",
+    "detail": "Read nctue.com/consumer. NCTUE describes 'a record of all telecommunication, pay TV, and utility accounts reported by exchange members, including information about a consumer's account history, unpaid closed accounts, and customer service applications', and states 'Consumer data is managed by Equifax, which provides services to consumers on behalf of NCTUE'. The freeze 'is designed to prevent the information in your NCTUE data file from being reported to others, such as service providers and other companies', with placement, temporary lift and removal all free of charge.",
+    "sourceClass": "vendor",
+    "sourceUrls": [
+      "https://nctue.com/consumer/",
+      "https://www.equifax.com/business/data-network/nctue"
+    ],
+    "asOf": "2026-08-18",
+    "volatility": "medium",
+    "caveats": "NCTUE's page refers to 'certain exceptions' to the freeze without listing them. Because Equifax is the data manager, a separate Equifax freeze does not automatically freeze NCTUE and must be placed on its own.",
+    "recheckBy": "2026-11-30",
+    "theater": "device",
+    "domain": "control-research",
+    "verdict": "UNREVIEWED",
+    "short": "nctue-freeze",
+    "currency": "current"
+  },
+  {
+    "id": "chexsystems-freeze",
+    "statement": "ChexSystems reports on checking account applications, openings and closures, and its security freeze 'prohibits a consumer reporting agency from releasing any information in your consumer file without your expressed authorization', applied 'only to your ChexSystems consumer report'.",
+    "detail": "Read chexsystems.com/security-freeze/information and /place-freeze. A freeze can be placed through the Consumer Portal, by telephone on 800.887.7652, by mail to the Minneapolis PO Box or by email to chexsystems.cr@fisglobal.com. Mailed requests must carry full name, current address, date of birth and Social Security number, plus identity and address documentation. The CFPB categorises Chex Systems under 'Check and bank account screening' and confirms it will freeze a report on request and provide one free report every 12 months.",
+    "sourceClass": "vendor",
+    "sourceUrls": [
+      "https://www.chexsystems.com/security-freeze/information",
+      "https://www.chexsystems.com/security-freeze/place-freeze",
+      "https://www.consumerfinance.gov/consumer-tools/credit-reports-and-scores/consumer-reporting-companies/companies-list/chex-systems/"
+    ],
+    "asOf": "2026-08-18",
+    "volatility": "medium",
+    "caveats": "ChexSystems publishes no fee and no turnaround figure on the pages I read, and lists no exception schedule. Freezing ChexSystems blocks new deposit-account opening; it does nothing about an account you already hold.",
+    "recheckBy": "2026-11-30",
+    "theater": "device",
+    "domain": "control-research",
+    "verdict": "UNREVIEWED",
+    "short": "chexsystems-freeze",
+    "currency": "current"
+  },
+  {
+    "id": "innovis-freeze",
+    "statement": "Innovis places a security freeze free of charge online, by telephone or by mail, and states that freezes 'are typically added within three business days after your request has been received, or as required by state law'.",
+    "detail": "Read innovis.com/personal/lc_securityFreeze. The freeze 'restricts others from viewing your Innovis Credit Report without your permission', with access retained by current creditors, collection agencies acting for them, credit monitoring companies and government agencies as permitted under the FCRA. The request requires name, address, date of birth and Social Security number. Innovis is also one of the four companies operating the prescreen opt-out.",
+    "sourceClass": "vendor",
+    "sourceUrls": [
+      "https://www.innovis.com/personal/lc_securityFreeze",
+      "https://www.consumerfinance.gov/consumer-tools/credit-reports-and-scores/consumer-reporting-companies/companies-list/innovis/"
+    ],
+    "asOf": "2026-08-18",
+    "volatility": "medium",
+    "caveats": "Three business days is slower than the one business day the FCRA sets for the three nationwide agencies, which is consistent with Innovis not being treated as one of them by the CFPB. The CFPB lists Innovis under 'Supplementary reports'.",
+    "recheckBy": "2026-11-30",
+    "theater": "device",
+    "domain": "control-research",
+    "verdict": "UNREVIEWED",
+    "short": "innovis-freeze",
+    "currency": "current"
+  },
+  {
+    "id": "lexisnexis-sagestream-freeze",
+    "statement": "A single free LexisNexis Risk Solutions security freeze covers the LexisNexis Consumer Disclosure Report, the SageStream Consumer Report and the associated credit score, and 'will not be in place at TransUnion, Equifax or Experian, Innovis or others'.",
+    "detail": "Read consumer.risk.lexisnexis.com/freeze. LexisNexis grounds the right in state law rather than in the federal freeze provision, states it charges no fee to apply, lift or remove, and accepts requests online, by mail to Atlanta or by telephone on 1-800-456-1244. The freeze does not restrict companies with which the consumer has an existing account, or collection agencies acting for them. The CFPB categorises SageStream under 'Supplementary reports' and confirms it will freeze on request.",
+    "sourceClass": "vendor",
+    "sourceUrls": [
+      "https://consumer.risk.lexisnexis.com/freeze",
+      "https://www.consumerfinance.gov/consumer-tools/credit-reports-and-scores/consumer-reporting-companies/companies-list/sage-stream/"
+    ],
+    "asOf": "2026-08-18",
+    "volatility": "medium",
+    "caveats": "SageStream and the LexisNexis consumer disclosure are one freeze, not two, which is the opposite of what most checklists say. Confirmation arrives by post, so the effective date is not observable online.",
+    "recheckBy": "2026-11-30",
+    "theater": "device",
+    "domain": "control-research",
+    "verdict": "UNREVIEWED",
+    "short": "lexisnexis-sagestream-freeze",
+    "currency": "current"
+  },
+  {
+    "id": "lexisnexis-optout-not-freeze",
+    "statement": "LexisNexis offers three opt-outs — direct marketing, the FCRA prescreen list, and a documented threat-to-personal-safety suppression — and states that it 'generally does not suppress personal information from products or services that are available to law enforcement entities and products regulated by the Fair Credit Reporting Act'.",
+    "detail": "Read consumer.risk.lexisnexis.com/opt. The safety opt-out requires documentation such as a court order or police report and is aimed at public and elected officials, judges, law enforcement officers and private individuals at risk. LexisNexis also states that opting out 'does not opt you out of Equifax, TransUnion, Experian, or other third-party lists'.",
+    "sourceClass": "vendor",
+    "sourceUrls": [
+      "https://consumer.risk.lexisnexis.com/opt"
+    ],
+    "asOf": "2026-08-18",
+    "volatility": "medium",
+    "caveats": "This is the freeze-versus-opt-out line drawn by the company itself. A freeze restricts a consumer report; the opt-out restricts marketing and prescreen use. Neither removes the record from the law-enforcement investigative products, which is where a skip trace usually starts.",
+    "recheckBy": "2026-11-30",
+    "theater": "device",
+    "domain": "control-research",
+    "verdict": "UNREVIEWED",
+    "short": "lexisnexis-optout-not-freeze",
+    "currency": "current"
+  },
+  {
+    "id": "prescreen-optout",
+    "statement": "The prescreen opt-out at optoutprescreen.com or 1-888-567-8688 is operated jointly by Equifax, Experian, Innovis and TransUnion, runs five years if made electronically and permanently only if the mailed Permanent Opt-Out Election form is returned, and stops only firm offers of credit and insurance from those four.",
+    "detail": "Read the FTC consumer page (published 17 November 2023, last modified 12 March 2026) and optoutprescreen.com. The FTC states the opt-out 'will not stop all unsolicited offers of credit and insurance' and that offers based on other lists, and mail from companies you already do business with, continue.",
+    "sourceClass": "primary",
+    "sourceUrls": [
+      "https://consumer.ftc.gov/articles/what-know-about-prescreened-offers-credit-and-insurance",
+      "https://www.optoutprescreen.com/"
+    ],
+    "asOf": "2026-08-18",
+    "volatility": "medium",
+    "caveats": "This is a marketing opt-out, not an FCRA security freeze, and the two are constantly conflated. It reduces the volume of credit paper arriving at the address, which is a refuse-collection and mail-theft control, not an account-opening control.",
+    "recheckBy": "2026-11-30",
+    "theater": "device",
+    "domain": "control-research",
+    "verdict": "UNREVIEWED",
+    "short": "prescreen-optout",
+    "currency": "current"
+  },
+  {
+    "id": "usss-informed-delivery-alert",
+    "statement": "The US Secret Service issued an internal alert on 6 November 2018 warning that fraudsters were enrolling in USPS Informed Delivery on victims' addresses to preview incoming mail, and that the service was being discussed on criminal forums as a surveillance tool.",
+    "detail": "The alert itself is not published. KrebsOnSecurity obtained and quoted it, including the observation that fraudsters were 'discussing using the Informed Delivery service to surveil potential identity theft victims', and reported a Michigan prosecution in which seven people used the feature to identify and intercept mail. Krebs also recorded the USPS position at the time: 'The USPS allows new account creations for anyone currently able to receive mail at your address.'",
+    "sourceClass": "secondary",
+    "sourceUrls": [
+      "https://krebsonsecurity.com/2018/11/u-s-secret-service-warns-id-thieves-are-abusing-uspss-mail-scanning-service/",
+      "https://krebsonsecurity.com/2017/10/usps-informed-delivery-is-stalkers-dream/"
+    ],
+    "asOf": "2026-08-18",
+    "volatility": "medium",
+    "caveats": "Eight years old, and USPS identity proofing has been tightened since. It remains the origin of the pre-enrol advice, and the enrolment model it describes — anyone receiving mail at the address may register — has not been publicly rescinded.",
+    "recheckBy": "2026-11-30",
+    "theater": "device",
+    "domain": "control-research",
+    "verdict": "UNREVIEWED",
+    "short": "usss-informed-delivery-alert",
+    "currency": "current"
+  },
+  {
+    "id": "usps-informed-delivery-proofing",
+    "statement": "USPS Informed Delivery enrolment is verified by a one-time passcode sent to a mobile telephone number, or by an invitation code posted to the address, or by in-person identity verification at a Post Office within 30 days, and a Welcome Letter is then mailed to the address.",
+    "detail": "Read the USPS Informed Delivery sign-up guide and usps.com/manage/informed-delivery.htm. The guide describes the mobile passcode path, the mailed invitation code path and the 'Visit a Post Office' path, and instructs the applicant to 'Watch for a Welcome Letter in the mail'. The usps.com page states eligibility requires a 'uniquely coded' mailbox and that 'some apartment buildings or condos may not have uniquely coded addresses', and that 'If you can't verify your identity online, you can go to a USPS location that offers Identity Verification Services'.",
+    "sourceClass": "primary",
+    "sourceUrls": [
+      "https://www.usps.com/manage/informed-delivery.htm",
+      "https://www.usps.com/c360/images/informed_delivery/Informed%20Delivery%20Sign%20Up%20Guide%20Jan%202020.pdf"
+    ],
+    "asOf": "2026-08-18",
+    "volatility": "medium",
+    "caveats": "The detailed sign-up guide I could read is dated January 2020. The current faq.usps.com articles are JavaScript-rendered and returned no content to the fetcher, so I could not confirm the 2026 wording or any per-address enrolment cap.",
+    "recheckBy": "2026-11-30",
+    "theater": "device",
+    "domain": "control-research",
+    "verdict": "UNREVIEWED",
+    "short": "usps-informed-delivery-proofing",
+    "currency": "current"
+  },
+  {
+    "id": "usps-unsubscribe-account-scope",
+    "statement": "The USPS Informed Delivery removal tool at reg.usps.com/idremove unsubscribes only 'the account linked to the code' supplied in a letter posted to the address; it is scoped to one account, not to the address.",
+    "detail": "Read reg.usps.com/idremove. The flow asks for an unsubscribe code received by post, an email address, and a reason for deactivation, with identity theft and 'unrecognized account' among the choices. Nothing on the page offers a block on future enrolments at the address.",
+    "sourceClass": "primary",
+    "sourceUrls": [
+      "https://reg.usps.com/idremove/"
+    ],
+    "asOf": "2026-08-18",
+    "volatility": "medium",
+    "caveats": "Unverified: whether USPS support or a postmaster can place an address-level block on request. Third-party accounts refer to receiving a letter about 'getting the block removed', which implies such a block exists internally, but I found no USPS document describing it.",
+    "recheckBy": "2026-11-30",
+    "theater": "device",
+    "domain": "control-research",
+    "verdict": "UNREVIEWED",
+    "short": "usps-unsubscribe-account-scope",
+    "currency": "current"
+  },
+  {
+    "id": "greenwood-1988",
+    "statement": "California v. Greenwood, 486 U.S. 35, decided 16 May 1988 by 6-2, holds that the Fourth Amendment does not bar warrantless search and seizure of garbage left for collection outside the curtilage, because such refuse is 'readily accessible to animals, children, scavengers, snoops, and other members of the public'.",
+    "detail": "Read the opinion summary and quoted text. The holding constrains government conduct only. It says nothing about a private collector, who is governed instead by state theft, trespass and scavenging law, which varies by state and by municipal ordinance.",
+    "sourceClass": "primary",
+    "sourceUrls": [
+      "https://supreme.justia.com/cases/federal/us/486/35/"
+    ],
+    "asOf": "2026-08-18",
+    "volatility": "medium",
+    "caveats": "Routinely cited as if it made kerbside refuse fair game for everyone. It did not: it decided a suppression question in a criminal case against the state.",
+    "recheckBy": "2026-11-30",
+    "theater": "device",
+    "domain": "control-research",
+    "verdict": "UNREVIEWED",
+    "short": "greenwood-1988",
+    "currency": "current"
+  },
+  {
+    "id": "state-constitutions-depart-from-greenwood",
+    "statement": "At least five state high courts reject Greenwood under their own constitutions: New Jersey (State v. Hempele, 120 N.J. 182 (1990)), Washington (State v. Boland, 115 Wn.2d 571 (1990)), Hawaii (State v. Tanaka, 67 Haw. 658 (1985)), Oregon (State v. Lien / State v. Wilverding, 364 Or. 750 (2019)) and Iowa (State v. Wright, 961 N.W.2d 396 (2021)).",
+    "detail": "Lien holds that 'Defendants retained protected privacy interests in their garbage under Article I, section 9, which the police invaded when they searched defendants' garbage bin without a warrant', overruling State v. Purvis and State v. Howard/Dawson. Wright holds the officer 'conducted an unreasonable search and seizure in violation of article I, section 8 of the Iowa Constitution' by removing opaque bags from bins set out for collection, transporting them and searching the contents. The New Jersey, Washington and Hawaii decisions were verified as existing state supreme court opinions on the point.",
+    "sourceClass": "primary",
+    "sourceUrls": [
+      "https://caselaw.findlaw.com/court/or-supreme-court/1997588.html",
+      "https://caselaw.findlaw.com/court/ia-supreme-court/2132661.html",
+      "https://law.justia.com/cases/new-jersey/supreme-court/1990/120-n-j-182-1.html",
+      "https://law.justia.com/cases/washington/supreme-court/1990/56666-6-1.html",
+      "https://law.justia.com/cases/hawaii/supreme-court/1985/9461-2.html",
+      "https://ilr.law.uiowa.edu/sites/ilr.law.uiowa.edu/files/2023-03/N3_Harvey_0.pdf"
+    ],
+    "asOf": "2026-08-18",
+    "volatility": "medium",
+    "caveats": "Vermont (State v. Morris) and New Mexico (State v. Granville) are commonly added to this list; I did not verify either holding directly and have left them out. All of these bind state actors only. None of them stops a private investigator.",
+    "recheckBy": "2026-11-30",
+    "theater": "device",
+    "domain": "control-research",
+    "verdict": "UNREVIEWED",
+    "short": "state-constitutions-depart-from-greenwood",
+    "currency": "current"
+  },
+  {
+    "id": "nist-80088r2-final",
+    "statement": "NIST SP 800-88r2, 'Guidelines for Media Sanitization', was published on 26 September 2025 and supersedes Revision 1 of December 2014; it keeps Clear, Purge and Destroy, treats cryptographic erase as a purge technique requiring at least 128-bit strength and a FIPS-validated module, adopts IEEE 2883 as the primary technique reference, drops the DoD 5220.22-M overwrite specification, and states that Clear and Purge are 'not appropriate for hard copy under any conditions'.",
+    "detail": "Read the published PDF and the CSRC final publication page. Revision 2 also specifies the contents of a certificate of sanitization: manufacturer, model, serial number, media type and source, method and technique, tool and version, verification method, and the signature, name, position, date and location of the person performing it.",
+    "sourceClass": "primary",
+    "sourceUrls": [
+      "https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-88r2.pdf",
+      "https://csrc.nist.gov/pubs/sp/800/88/r2/final"
+    ],
+    "asOf": "2026-08-18",
+    "volatility": "medium",
+    "caveats": "Most practitioner guidance, procurement language and vendor certificates still cite Revision 1 from 2014. Revision 2 sets no particle-size number for paper; it names destruction techniques and leaves the dimension to other standards.",
+    "recheckBy": "2026-11-30",
+    "theater": "device",
+    "domain": "control-research",
+    "verdict": "UNREVIEWED",
+    "short": "nist-80088r2-final",
+    "currency": "current"
+  },
+  {
+    "id": "nsa-shred-particle-size",
+    "statement": "NSA/CSS requires a paper shredder to reduce paper or CDs 'to a maximum edge size of 1 millimeter by 5 millimeters', and NSA/CSS Policy Manual 9-12 dated 19 February 2026 allows disintegration to residue 'pieces that are 5 millimeters (mm) or smaller on edge'.",
+    "detail": "Read the NSA/CSS requirements document for paper shredders and the current Policy Manual 9-12 from media.defense.gov. PM 9-12 also requires that a magnetic hard disk drive be degaussed with a degausser on the current NSA/CSS Evaluated Products List and then 'physically damaged by deforming the internal platters', and it says paper 'must be shredded in bulk with other paper when feasible'. It contains no acceptance of overwriting or clearing for classified media.",
+    "sourceClass": "primary",
+    "sourceUrls": [
+      "https://media.defense.gov/2021/Oct/06/2002869605/-1/-1/0/NSA-CSS_REQUIREMENTS_FOR_PAPER_SHREDDERS-APRIL2021.PDF",
+      "https://media.defense.gov/2026/Mar/10/2003897016/-1/-1/0/PM%209-12%2020260219.PDF"
+    ],
+    "asOf": "2026-08-18",
+    "volatility": "medium",
+    "caveats": "This is the classified-material standard, not a consumer benchmark, and it is far above the household threat model. It is useful as a ceiling: 1 x 5 mm is what a government considers unrecoverable.",
+    "recheckBy": "2026-11-30",
+    "theater": "device",
+    "domain": "control-research",
+    "verdict": "UNREVIEWED",
+    "short": "nsa-shred-particle-size",
+    "currency": "current"
+  },
+  {
+    "id": "din66399-iso21964",
+    "statement": "DIN 66399 was internationally standardised as ISO/IEC 21964, 'Information technology — Destruction of data carriers', published in August 2018 in three parts, so a current shredder specification should be cited as ISO/IEC 21964 as well as DIN 66399.",
+    "detail": "Confirmed the title and 2018-08 publication date from the ISO/IEC 21964-1:2018 preview and the ISO catalogue entry. The preview covers protection classes and security levels in general terms only.",
+    "sourceClass": "primary",
+    "sourceUrls": [
+      "https://www.iso.org/standard/72204.html",
+      "https://cdn.standards.iteh.ai/samples/72204/0826170639924be384eb2295b2fa108a/ISO-IEC-21964-1-2018.pdf"
+    ],
+    "asOf": "2026-08-18",
+    "volatility": "medium",
+    "caveats": "The P-level particle areas widely quoted — P-4 at 160 mm2 or less, P-5 at 30 mm2, P-6 at 10 mm2, P-7 at 5 mm2 — come from the paywalled normative tables. I could not read those tables and the figures here rest on shredder-vendor restatements. Treat the numbers as vendor claims. In marketing terms cross-cut is roughly P-3 to P-4 and micro-cut roughly P-5 and above; those labels are not defined by the standard.",
+    "recheckBy": "2026-11-30",
+    "theater": "device",
+    "domain": "control-research",
+    "verdict": "UNREVIEWED",
+    "short": "din66399-iso21964",
+    "currency": "current"
+  },
+  {
+    "id": "ftc-disposal-rule",
+    "statement": "The FTC Disposal Rule, 16 CFR 682.3, effective 24 November 2004, requires anyone holding consumer report information for a business purpose to take reasonable disposal measures, giving as an example 'burning, pulverizing, or shredding of papers containing consumer information so that the information cannot practicably be read or reconstructed'.",
+    "detail": "Read the current text on eCFR. The rule also names destruction or erasure of electronic media to the same standard, and due diligence on any disposal contractor, including reviewing independent audits and trade association certifications.",
+    "sourceClass": "primary",
+    "sourceUrls": [
+      "https://www.ecfr.gov/current/title-16/chapter-I/subchapter-F/part-682/section-682.3"
+    ],
+    "asOf": "2026-08-18",
+    "volatility": "medium",
+    "caveats": "The rule sets a standard of reconstruction, not a particle size, and it binds businesses rather than households. Its value here is as the legal definition of adequate destruction that a US regulator will accept.",
+    "recheckBy": "2026-11-30",
+    "theater": "device",
+    "domain": "control-research",
+    "verdict": "UNREVIEWED",
+    "short": "ftc-disposal-rule",
+    "currency": "current"
+  },
+  {
+    "id": "documented-dumpster-recovery",
+    "statement": "The FTC's 18 February 2009 CVS Caremark action documents what a refuse-collection operation actually recovers: from open dumpsters, 'pill bottles with patient names, addresses, prescribing physicians' names, medication and dosages; medication instruction sheets with personal information; computer order information from the pharmacies, including consumers' personal information; employment applications, including social security numbers; payroll information; and credit card and insurance card information'.",
+    "detail": "Read the FTC press release. The practice was exposed by television news investigations that physically retrieved material from the dumpsters. CVS Caremark agreed to a comprehensive security programme with biennial independent audits for 20 years and separately paid $2.25 million to HHS. Rite Aid settled comparable FTC and HHS charges in July 2010 for $1 million.",
+    "sourceClass": "primary",
+    "sourceUrls": [
+      "https://www.ftc.gov/news-events/news/press-releases/2009/02/cvs-caremark-settles-ftc-chargesfailed-protect-medical-financial-privacy-customers-employeescvs",
+      "https://www.ftc.gov/news-events/news/press-releases/2010/07/rite-aid-settles-ftc-charges-it-failed-protect-medical-financial-privacy-customers-employees"
+    ],
+    "asOf": "2026-08-18",
+    "volatility": "medium",
+    "caveats": "A corporate dumpster, not a household bin, and the yield is correspondingly larger. It is the best-documented public inventory of what unshredded refuse actually gives up; I found no comparable measured study of individual household refuse.",
+    "recheckBy": "2026-11-30",
+    "theater": "device",
+    "domain": "control-research",
+    "verdict": "UNREVIEWED",
+    "short": "documented-dumpster-recovery",
+    "currency": "current"
   }
 ],
 
@@ -24445,31 +25647,6 @@ Please treat this as a renewed request and confirm in writing the disposition of
       ]
     },
     {
-      "method": "brief-access",
-      "name": "Two minutes with the unlocked phone",
-      "users": [
-        "expartner",
-        "social",
-        "stalker"
-      ],
-      "yields": [
-        "commscontent",
-        "creds",
-        "devicefiles"
-      ]
-    },
-    {
-      "method": "shoulder-surf",
-      "name": "Watch the passcode being entered",
-      "users": [
-        "expartner",
-        "social"
-      ],
-      "yields": [
-        "creds"
-      ]
-    },
-    {
       "method": "contract-firm",
       "name": "Retain a private intelligence firm",
       "users": [
@@ -24957,7 +26134,9 @@ const CT = (() => {
       }
       const d = (c.degrades || []).find(x => x.method === m.id);
       if (!d) return;
-      if (!m.yields.some(y => !(d.keep || []).includes(y))) return;   // removes nothing
+      /* A degrade that removes nothing still belongs here. It reaches the
+         method and its text says why it does not help, which is the lesson.
+         It sorts into keepers below, because its keep list covers everything. */
       const entry = { control: c, kind: 'reduces', keep: d.keep || [], text: d.text, claim: d.claim || c.claim };
       if ((d.keep || []).includes(type)) keepers.push(entry); else closers.push(entry);
     });
@@ -25345,6 +26524,12 @@ function topbar() {
     nav.append(b);
   });
   bar.append(nav);
+
+  // launch the standalone satire game (street.html sits next to this file)
+  const gta = el('button', 'tab gta', 'Street mode ↗');
+  gta.title = 'Grand Theft Privacy — the satire arcade game';
+  gta.onclick = () => window.open('street.html', '_blank');
+  bar.append(gta);
 
   return bar;
 }

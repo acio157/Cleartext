@@ -1,0 +1,822 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CLEARTEXT // GRAND THEFT PRIVACY</title>
+<style>
+  :root{
+    --ink:#e7ecf2; --acc:#e0685f; --gold:#e8c14a; --money:#8be08b;
+    --mono:ui-monospace,Menlo,Consolas,monospace; --sans:system-ui,-apple-system,Segoe UI,sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:#0a0b0f;overflow:hidden;color:var(--ink);font-family:var(--sans);user-select:none}
+  #game{position:fixed;inset:0}
+  canvas{position:absolute;inset:0;width:100%;height:100%;display:block;image-rendering:auto}
+
+  /* ---------- INTRO SPLASH ---------- */
+  #splash{position:absolute;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;
+    background:radial-gradient(120% 90% at 70% 20%,#c0453a 0%,#5a1e46 45%,#160f22 100%);cursor:pointer;overflow:hidden}
+  #splash .scan{position:absolute;inset:0;background:repeating-linear-gradient(transparent 0 3px,rgba(0,0,0,.14) 3px 4px);pointer-events:none;mix-blend-mode:multiply}
+  #splash .art{position:absolute;right:4%;bottom:-2%;height:104%;filter:drop-shadow(-14px 0 0 rgba(0,0,0,.35))}
+  #splash .copy{position:absolute;left:6%;top:50%;transform:translateY(-50%);max-width:52%}
+  #splash h1{margin:0;font:900 clamp(38px,7vw,104px)/.86 var(--sans);letter-spacing:-.02em;
+    text-shadow:5px 5px 0 #1a1020, 9px 9px 0 rgba(0,0,0,.35)}
+  #splash h1 span{color:var(--gold)}
+  #splash .sub{margin-top:10px;font:800 clamp(13px,1.6vw,22px)/1 var(--mono);letter-spacing:.3em;color:#ffd7c9}
+  #splash .tag{margin-top:26px;font:600 clamp(13px,1.3vw,17px)/1.5 var(--sans);color:#f3d9d0;max-width:26em}
+  #splash .press{position:absolute;left:6%;bottom:8%;font:800 13px/1 var(--mono);letter-spacing:.24em;color:#fff;
+    animation:pulse 1.1s steps(2) infinite}
+  @keyframes pulse{50%{opacity:.25}}
+
+  /* ---------- HUD ---------- */
+  #hud{position:absolute;inset:0;z-index:20;pointer-events:none}
+  .stats{position:absolute;top:14px;right:16px;text-align:right}
+  .cash{font:900 30px/1 var(--mono);color:var(--money);text-shadow:2px 2px 0 #05340f;letter-spacing:1px}
+  .wep{margin-top:8px;background:rgba(6,8,13,.7);border:1px solid #2a3040;border-radius:7px;padding:7px 11px;display:inline-flex;gap:8px;align-items:center}
+  .wep .wic{font-size:20px}.wep .wnm{font:800 11px/1.2 var(--mono);letter-spacing:.08em;text-align:left}
+  .errand{margin-top:8px;font:800 12px/1 var(--mono);letter-spacing:.14em;color:#9aa6ba}
+
+  .bars{position:absolute;top:14px;left:16px;width:236px;display:flex;flex-direction:column;gap:8px}
+  .bar{background:rgba(6,8,13,.72);border:1px solid #2a3040;border-radius:5px;padding:6px 9px}
+  .bar .lbl{font:800 10px/1 var(--mono);letter-spacing:.14em;display:flex;justify-content:space-between;color:#9aa6ba}
+  .track{height:9px;margin-top:5px;background:#1a1e28;border-radius:5px;overflow:hidden}
+  .fill{height:100%;width:12%;border-radius:5px;transition:width .5s}
+  .fill.res{background:linear-gradient(90deg,#8be08b,#e0685f)}
+  .fill.stand{background:linear-gradient(90deg,#59a0ff,#e8c14a)}
+
+  /* minimap */
+  #mini{position:absolute;left:16px;bottom:16px;width:168px;height:168px;border-radius:50%;
+    border:3px solid #0c0e13;box-shadow:0 0 0 2px #2a3040, 0 6px 20px rgba(0,0,0,.5);background:#0c1018;overflow:hidden}
+  #miniC{width:100%;height:100%}
+
+  /* weapon wheel */
+  .belt{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);display:flex;gap:6px;pointer-events:auto;align-items:center;
+    max-width:96vw;flex-wrap:wrap;justify-content:center;
+    background:rgba(6,8,13,.82);border:1px solid #2a3040;border-radius:12px;padding:8px 10px;backdrop-filter:blur(6px)}
+  .belt-g{writing-mode:vertical-rl;transform:rotate(180deg);font:800 8px/1 var(--mono);letter-spacing:.18em;
+    color:#e8c14a;opacity:.7;padding:0 2px;align-self:stretch;display:flex;align-items:center}
+    .tool{width:56px;height:58px;border:1px solid #313a4c;border-radius:9px;background:#141821;position:relative;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;cursor:pointer;transition:.1s}
+  .tool:hover{background:#1d232f;transform:translateY(-3px)}
+  .tool.sel{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold) inset}
+  .tool .ic{font-size:24px}.tool .nm{font:800 7.5px/1.1 var(--mono);text-align:center;color:#aeb8c9;letter-spacing:.02em}
+  .tool .key{position:absolute;top:2px;left:5px;font:800 8px/1 var(--mono);color:#5d6a80}
+  .tool.lock{opacity:.5;filter:grayscale(.6)}
+
+  /* ---- debrief / rap sheet ---- */
+  #debrief{position:absolute;inset:0;z-index:50;display:none;overflow:auto;
+    background:radial-gradient(120% 90% at 50% 0%,#3a0e0e 0%,#1a0a16 55%,#0a0810 100%)}
+  #debrief.show{display:block}
+  .db-wrap{max-width:820px;margin:0 auto;padding:48px 28px 60px}
+  .db-stamp{text-align:center;font:900 clamp(40px,9vw,96px)/.9 var(--sans);color:#e0685f;
+    text-shadow:4px 4px 0 #000;letter-spacing:-.02em;transform:rotate(-2deg)}
+  .db-sub{text-align:center;font:800 12px/1 var(--mono);letter-spacing:.3em;color:#e8c14a;margin-top:6px}
+  .db-verdict{margin:22px auto 8px;max-width:640px;text-align:center;font:700 17px/1.4 var(--sans);color:#ffd7c9}
+  .db-sheet{margin:26px 0;border:1px solid #3a2530;border-radius:10px;overflow:hidden;background:rgba(10,8,14,.6)}
+  .db-sheet h3{margin:0;padding:12px 16px;font:800 11px/1 var(--mono);letter-spacing:.2em;color:#e8c14a;background:rgba(224,104,95,.12);border-bottom:1px solid #3a2530}
+  .db-row{display:flex;justify-content:space-between;align-items:baseline;gap:14px;padding:11px 16px;border-bottom:1px solid #241820}
+  .db-row:last-child{border-bottom:none}
+  .db-row .l{font:600 14px/1.35 var(--sans)}
+  .db-row .l small{display:block;font:600 11px/1.3 var(--sans);color:#9a8f97;margin-top:2px}
+  .db-row .r{font:900 18px/1 var(--mono);color:#e0685f;white-space:nowrap}
+  .db-row .r.ok{color:#8be08b}
+  .db-total{display:flex;justify-content:space-between;padding:16px;background:rgba(224,104,95,.14);
+    font:900 20px/1 var(--sans)}
+  .db-total .r{color:#e0685f;font-family:var(--mono)}
+  .db-foot{font:600 10.5px/1.6 var(--mono);color:#6d6570;margin-top:18px}
+  .db-again{display:block;margin:24px auto 0;pointer-events:auto;cursor:pointer;border:none;
+    background:var(--gold);color:#0a0b0f;font:900 14px/1 var(--sans);letter-spacing:.04em;padding:14px 28px;border-radius:8px}
+
+  .prompt{position:absolute;left:50%;bottom:92px;transform:translateX(-50%);font:800 12px/1 var(--mono);
+    letter-spacing:.1em;color:#0a0b0f;background:var(--gold);padding:7px 14px;border-radius:20px;opacity:0;transition:.2s;white-space:nowrap}
+  .prompt.show{opacity:1}
+
+  .toast{position:absolute;left:50%;top:16%;transform:translate(-50%,10px);max-width:520px;
+    background:rgba(6,8,13,.92);border:1px solid #333c4d;border-left:3px solid var(--acc);border-radius:7px;
+    padding:12px 16px;opacity:0;transition:.35s}
+  .toast.show{opacity:1;transform:translate(-50%,0)}
+  .toast .did{font:900 14px/1.25 var(--sans)}
+  .toast .cost{font:600 12.5px/1.45 var(--sans);color:#e9b3ac;margin-top:5px}
+  .toast .tag{font:800 9px/1 var(--mono);letter-spacing:.14em;color:#7f8ba0;margin-top:8px}
+
+  .help{position:absolute;right:16px;bottom:16px;font:700 10px/1.6 var(--mono);color:#5d6a80;text-align:right}
+  .help b{color:#9aa6ba}
+
+  /* objective banner */
+  .job{position:absolute;top:14px;left:50%;transform:translateX(-50%);z-index:21;text-align:center;pointer-events:none}
+  .job .k{font:800 9px/1 var(--mono);letter-spacing:.28em;color:var(--gold)}
+  .job .v{margin-top:4px;font:900 17px/1.1 var(--sans);text-shadow:2px 2px 0 rgba(0,0,0,.5)}
+  .job .d{margin-top:3px;font:800 11px/1 var(--mono);letter-spacing:.06em;color:#9aa6ba}
+  /* off-screen waypoint chevron */
+  #chev{position:absolute;z-index:21;width:46px;height:46px;pointer-events:none;transform-origin:center;display:none}
+  #chev svg{filter:drop-shadow(0 2px 4px rgba(0,0,0,.6))}
+  #chev .dist{position:absolute;left:50%;top:52px;transform:translateX(-50%);font:800 10px/1 var(--mono);color:#e8c14a;white-space:nowrap;text-shadow:0 1px 2px #000}
+</style>
+</head>
+<body>
+<div id="game">
+  <canvas id="world"></canvas>
+
+  <!-- HUD -->
+  <div id="hud">
+    <div class="bars">
+      <div class="bar"><div class="lbl"><span>RESOLVED</span><span id="resPct">12%</span></div>
+        <div class="track"><div class="fill res" id="resFill" style="width:12%"></div></div></div>
+      <div class="bar"><div class="lbl"><span>STANDOUT</span><span id="stdPct">08%</span></div>
+        <div class="track"><div class="fill stand" id="stdFill" style="width:8%"></div></div></div>
+    </div>
+    <div class="stats">
+      <div class="cash">$2,400</div>
+      <div class="wep"><span class="wic" id="wic">🏏</span><span class="wnm" id="wnm">BAT<br>THE FLOCK</span></div>
+      <div class="errand">ERRANDS · 3 OF 5</div>
+    </div>
+    <div class="job"><div class="k">▸ CURRENT JOB</div><div class="v" id="jobV">Make the meeting</div><div class="d" id="jobD">get to the marker · they must not agree on who you are</div></div>
+    <div id="chev"><svg viewBox="0 0 46 46"><path d="M23 4 L40 34 L23 26 L6 34 Z" fill="#e8c14a" stroke="#5a4a10" stroke-width="2"/></svg><div class="dist" id="chevD">240 m</div></div>
+    <div id="mini"><canvas id="miniC"></canvas></div>
+    <div class="prompt" id="prompt"></div>
+    <div class="toast" id="toast"><div class="did"></div><div class="cost"></div><div class="tag"></div></div>
+    <div class="help"><b>WASD</b> move · <b>1–6</b> pick tool · <b>SPACE / E</b> use it<br>get to the ⚑ without them agreeing on who you are</div>
+    <div class="belt" id="belt"></div>
+  </div>
+
+  <div id="debrief"><div class="db-wrap" id="dbBody"></div></div>
+
+  <!-- INTRO -->
+  <div id="splash">
+    <div class="scan"></div>
+    <svg class="art" viewBox="0 0 380 620" xmlns="http://www.w3.org/2000/svg">
+      <!-- GTA cover-style gremlin: hoodie, chain, shades, phone-in-hand, attitude -->
+      <defs>
+        <linearGradient id="jk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b2f3a"/><stop offset="1" stop-color="#15171e"/></linearGradient>
+        <linearGradient id="sk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#caa06f"/><stop offset="1" stop-color="#a9824f"/></linearGradient>
+      </defs>
+      <!-- legs -->
+      <path d="M150 420 h36 l6 190 h-40 Z" fill="#20242e"/>
+      <path d="M196 420 h36 l4 190 h-40 Z" fill="#191c25"/>
+      <rect x="140" y="600" width="58" height="20" rx="5" fill="#0d0f14"/>
+      <rect x="196" y="600" width="58" height="20" rx="5" fill="#0d0f14"/>
+      <!-- hoodie body -->
+      <path d="M120 250 q70 -40 150 0 q22 12 24 70 l6 110 q-100 34 -210 0 l6 -110 q2 -58 24 -70Z" fill="url(#jk)"/>
+      <path d="M188 214 l26 44 -26 30 -26 -30Z" fill="#0f1116"/>
+      <!-- zipper + chain -->
+      <rect x="186" y="258" width="4" height="150" fill="#3a4152"/>
+      <path d="M164 262 q24 26 48 0" fill="none" stroke="var(--gold)" stroke-width="5"/>
+      <circle cx="188" cy="286" r="6" fill="var(--gold)"/>
+      <!-- left arm across, holding phone -->
+      <path d="M126 268 q-24 60 6 120 q10 12 30 8 l-4 -30 q-22 -4 -18 -30 l14 -56Z" fill="url(#jk)"/>
+      <rect x="150" y="360" width="40" height="66" rx="7" fill="#0c1018" transform="rotate(-14 170 393)"/>
+      <rect x="156" y="368" width="28" height="44" rx="3" fill="#2a6df0" transform="rotate(-14 170 390)" opacity=".85"/>
+      <!-- right arm down, hand loose -->
+      <path d="M256 262 q30 54 6 130 q-8 22 -30 20 l2 -30 q18 -2 14 -26 l-16 -74Z" fill="url(#jk)"/>
+      <circle cx="236" cy="418" r="15" fill="url(#sk)"/>
+      <!-- neck + head -->
+      <rect x="172" y="196" width="32" height="34" fill="#a9824f"/>
+      <path d="M150 120 q38 -34 76 0 q16 16 14 54 q-2 40 -52 44 q-50 -4 -52 -44 q-2 -38 14 -54Z" fill="url(#sk)"/>
+      <!-- hood up behind head -->
+      <path d="M132 150 q-16 -70 56 -84 q72 14 56 84 q-18 -34 -56 -34 q-38 0 -56 34Z" fill="#191c25"/>
+      <!-- shades -->
+      <rect x="150" y="160" width="76" height="20" rx="5" fill="#07090d"/>
+      <rect x="152" y="164" width="32" height="11" rx="3" fill="#3a5f9e"/>
+      <rect x="192" y="164" width="32" height="11" rx="3" fill="#3a5f9e"/>
+      <rect x="150" y="167" width="76" height="3" fill="#07090d"/>
+      <!-- smirk + stubble -->
+      <path d="M168 200 q20 12 40 0" stroke="#5a3a22" stroke-width="4" fill="none" stroke-linecap="round"/>
+      <path d="M162 190 q26 20 52 0" stroke="#3a2716" stroke-width="1.5" fill="none" opacity=".5"/>
+    </svg>
+    <div class="copy">
+      <h1>GRAND THEFT<br><span>PRIVACY</span></h1>
+      <div class="sub">CLEARTEXT · STREET MODE</div>
+      <div class="tag">One week. A city that watches. A pocket full of very illegal solutions to being watched. Every one of them works, and every one of them makes you the strangest thing on the block.</div>
+    </div>
+    <div class="press">▶ CLICK TO HIT THE STREET</div>
+  </div>
+</div>
+
+<script>
+// ============================================================ world
+const cv=document.getElementById('world'), ctx=cv.getContext('2d');
+const mm=document.getElementById('miniC'), mx=mm.getContext('2d');
+let W,H,DPR;
+function resize(){ DPR=Math.min(devicePixelRatio||1,2); W=innerWidth;H=innerHeight;
+  cv.width=W*DPR;cv.height=H*DPR;ctx.setTransform(DPR,0,0,DPR,0,0);
+  mm.width=168*DPR;mm.height=168*DPR;mx.setTransform(DPR,0,0,DPR,0,0); }
+addEventListener('resize',resize); resize();
+
+// city grid: block = building region, gap = road
+const BLOCK=300, ROAD=120, CELL=BLOCK+ROAD, GRID=6;
+const WORLD=CELL*GRID;
+// deterministic pseudo-random from seed
+function rng(s){ return ()=>{ s=(s*1103515245+12345)&0x7fffffff; return s/0x7fffffff; }; }
+
+// buildings per block
+const buildings=[]; const rooftops=['#2c313d','#333844','#292d38','#30353f','#262a33'];
+(function build(){ const r=rng(97);
+  for(let gy=0;gy<GRID;gy++)for(let gx=0;gx<GRID;gx++){
+    const bx=gx*CELL+ROAD, by=gy*CELL+ROAD; // block origin (after road)
+    // subdivide block into 1-4 buildings
+    const cols=1+Math.floor(r()*2), rows=1+Math.floor(r()*2);
+    const cw=BLOCK/cols, ch=BLOCK/rows;
+    for(let cx=0;cx<cols;cx++)for(let cy=0;cy<rows;cy++){
+      const pad=8+r()*10;
+      buildings.push({x:bx+cx*cw+pad, y:by+cy*ch+pad, w:cw-pad*2, h:ch-pad*2,
+        c:rooftops[Math.floor(r()*rooftops.length)], hgt:6+r()*16, ac:r()>.5});
+    }
+  }
+})();
+
+// flock cameras at some intersections, with facing
+const cams=[]; (function(){ const r=rng(41);
+  for(let gy=1;gy<GRID;gy++)for(let gx=1;gx<GRID;gx++){ if(r()>.5) continue;
+    const ix=gx*CELL+ROAD/2, iy=gy*CELL+ROAD/2;
+    cams.push({x:ix,y:iy,dir:Math.floor(r()*4)*Math.PI/2,dead:false}); }
+})();
+
+// parked cars along roads
+const cars=[]; (function(){ const r=rng(23); const cols=['#7a2f2f','#2f4d7a','#5a5f2f','#6a2f6a','#2f6a5a','#8a6a2a'];
+  for(let i=0;i<40;i++){ const horiz=r()>.5; const g=Math.floor(r()*GRID);
+    if(horiz){ const y=g*CELL+ROAD*0.72; cars.push({x:120+r()*(WORLD-240),y,w:52,h:26,a:0,c:cols[Math.floor(r()*cols.length)],plate:true}); }
+    else { const x=g*CELL+ROAD*0.28; cars.push({x,y:120+r()*(WORLD-240),w:26,h:52,a:0,c:cols[Math.floor(r()*cols.length)],plate:true}); }
+  }
+})();
+
+// ---- pedestrians ----
+const npcs=[]; (function(){ const r=rng(88); const shirts=['#c25b5b','#5b7fc2','#6ac26a','#c2a15b','#a15bc2','#5bc2b0','#d0d0d0','#c26aa1'];
+  for(let i=0;i<46;i++){ const g=Math.floor(r()*GRID);
+    let x,y; if(r()>.5){ y=g*CELL+ROAD*(.2+r()*.6); x=60+r()*(WORLD-120);} else { x=g*CELL+ROAD*(.2+r()*.6); y=60+r()*(WORLD-120);}
+    const a=r()*7; npcs.push({x,y,vx:Math.cos(a)*.5,vy:Math.sin(a)*.5,c:shirts[Math.floor(r()*shirts.length)],
+      panic:0,phone:0,turn:60+r()*120,nosig:false}); }
+})();
+// ---- IoT things on building corners ----
+const iot=[]; (function(){ const r=rng(55); const kinds=['bell','cam','router','thermo'];
+  buildings.forEach(b=>{ if(r()>.55) return; const k=kinds[Math.floor(r()*kinds.length)];
+    iot.push({x:b.x+ (r()>.5? b.w:0), y:b.y+ (r()>.5? b.h:0), kind:k, rattle:0, dead:0, permDead:false}); });
+})();
+// goal flag
+const goal={x:CELL*4.5, y:CELL*1.5};
+// player
+const P={x:CELL*1.5,y:CELL*4.5,ang:-Math.PI/2,r:15,speed:2.7};
+
+// ============================================================ input
+const keys={};
+addEventListener('keydown',e=>{ keys[e.key.toLowerCase()]=true;
+  const ti=KEYMAP[e.key.toLowerCase()]; if(ti!==undefined) selectTool(ti);
+  if(e.key===' '||e.key.toLowerCase()==='e'){ e.preventDefault(); useTool(); } });
+addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+addEventListener('keydown',e=>{ if(e.key.toLowerCase()==='r'&&running){ update._won=true; showDebrief(); } });
+
+// ============================================================ tools
+const stats={bat:0,plate:0,deauth:0,jam:0,tac:0,sim:0,laser:0,imsi:0,gps:0,ble:0,faraday:0,mac:0,wallet:0,farcar:0,flipper:0,residents:0,devices:0};
+const TOOLS=[
+  {id:'bat',grp:'SMASH',ic:'🏏',nm:'BAT<br>THE FLOCK',range:70,
+   did:'You batted the nearest Flock camera into scrap.',
+   cost:'It never reads a plate again. Every other camera on the block just filmed you doing felony criminal mischief with a bat.',
+   tag:'+RESOLVED · the swing is on tape', res:20, std:7, needCam:true},
+  {id:'deauth',grp:'JAM',ic:'🔴',nm:'DEAUTH<br>BLOCK',range:180,
+   did:'You slapped the big red button.',
+   cost:'Every device on the block fell off the Wi-Fi — their cameras, locks and doorbells. Also your maps, your messages, your rideshare. Navigate from memory.',
+   tag:'+RESOLVED +STANDOUT · a block going dark is loud', res:14, std:16},
+  {id:'jam',grp:'JAM',ic:'📡',nm:'WI-FI<br>JAMMER',range:150,
+   did:'Wi-Fi jammer: ON.',
+   cost:'Nothing on Wi-Fi for half a block, including the beacons tailing you into the shop. Including your own phone. A dead zone that walks with you is a shape.',
+   tag:'+RESOLVED ++STANDOUT · you are the hole in the map', res:10, std:18},
+  {id:'tac',grp:'JAM',ic:'📶',nm:'DEEP-SIX<br>TAC/LAC',range:9999,
+   did:'You deep-sixed the TAC/LAC.',
+   cost:'The whole cell goes quiet — no calls, no codes, no data, for anyone near you, you included. A tower area dropping at once is an event a carrier watches live.',
+   tag:'+RESOLVED +++STANDOUT · the outage has your name near it', res:9, std:20},
+  {id:'sim',grp:'BURN',ic:'🔥',nm:'BURN<br>THE SIM',range:0,
+   did:'You torched the SIM.',
+   cost:'That number is dead, nobody reaches you on it again. It also means a brand-new number, attached to nothing, phoning home from your exact handset. Blank is bright.',
+   tag:'+RESOLVED · a fresh identity is a loud one', res:16, std:9},
+  {id:'plate',grp:'SMASH',ic:'🦵',nm:'KICK<br>THE PLATE',range:60,
+   did:'You kicked the plate clean off the nearest car.',
+   cost:'The reader has nothing to lock onto. Neither does the toll gantry. The first human cop who glances at the back sees a felony you are driving.',
+   tag:'+RESOLVED · concealment is its own charge', res:12, std:11, needCar:true},
+  {id:'laser',grp:'SMASH',ic:'🔦',nm:'LASER<br>THE LENS',range:120,
+   did:'You floodlit the nearest lens with IR.',
+   cost:'The camera sees a white wall and nothing else — no bat marks, no smashed housing. A frame blown out by a bright source is still a frame that says someone was here defeating it.',
+   tag:'+RESOLVED · clean kill, loud frame', res:14, std:5, needCam:true, laser:true},
+  {id:'imsi',grp:'JAM',ic:'🗼',nm:'IMSI<br>CATCHER',range:200,
+   did:'You stood up your own tower.',
+   cost:'Every phone on the block just attached to your box instead of the real one. You can see who is here. Every one of those phones is now logging your fake tower, and that kind of RF gets triangulated fast.',
+   tag:'++RESOLVED +++STANDOUT · you are broadcasting', res:18, std:22, zone:'imsi'},
+  {id:'gps',grp:'JAM',ic:'🛰️',nm:'GPS<br>JAMMER',range:170,
+   did:'You lit the GPS jammer in the car.',
+   cost:'No location fix on anything nearby. Your own maps die, the telematics start screaming errors, and a rolling hole in the sky is a thing ADS-B and half the fleet vehicles around you notice.',
+   tag:'+RESOLVED +++STANDOUT · a moving hole in the sky', res:11, std:20, zone:'gps'},
+  {id:'ble',grp:'JAM',ic:'🔵',nm:'BLE<br>FLOOD',range:150,
+   did:'You flooded the Bluetooth band.',
+   cost:'The retail analytics and the tracker-tag networks lose you in the noise. So do your own earbuds, your watch, and every tag you own. Everything drops at once.',
+   tag:'+RESOLVED +STANDOUT · noise is a signal too', res:9, std:13, zone:'ble'},
+  {id:'faraday',grp:'GHOST',ic:'📴',nm:'FARADAY<br>POUCH',range:0, self:true,
+   did:'You zipped your phone into the pouch.',
+   cost:'You vanish off every network at once, cleanly, no crime committed. You also cannot call, map, pay, or be reached, and a man who seals his phone in a foil bag every ten minutes on a public street is his own kind of tell.',
+   tag:'\u2212RESOLVED +standout · the only quiet exit', res:-14, std:6},
+  {id:'mac',grp:'GHOST',ic:'🎲',nm:'MAC/IMEI<br>SPOOF',range:0, self:true,
+   did:'You rolled a fresh device identity.',
+   cost:'New MAC, new IMEI, new you, every few minutes. Also a device that reintroduces itself to every network on a loop, which is itself a fingerprint, and which plenty of networks simply kick.',
+   tag:'\u2212RESOLVED +STANDOUT · the churn is the tell', res:-8, std:11},
+  {id:'wallet',grp:'GHOST',ic:'💳',nm:'RF<br>WALLET',range:0, self:true,
+   did:'You dropped the cards into the blocking sleeve.',
+   cost:'Skimmers and toll gantries get nothing off you on the walk. You also fish every card out of a foil sleeve at every single terminal, which is the friction, which is the whole and entire point.',
+   tag:'\u2212resolved · minor, honest, annoying', res:-4, std:2},
+];
+let sel=0;
+const belt=document.getElementById('belt');
+const GROUP_ORDER=['SMASH','JAM','BURN','GHOST'];
+const KEYNAMES=['1','2','3','4','5','6','7','8','9','0','B','Q','X','C','V'];
+// display order = grouped; each gets a key by its position; keydown maps key->tool index
+let KEYMAP={};
+function orderedTools(){ const out=[]; GROUP_ORDER.forEach(g=>TOOLS.forEach((t,i)=>{ if(t.grp===g) out.push({t,i}); })); return out; }
+function renderBelt(){ belt.innerHTML=''; KEYMAP={}; let pos=0, lastG=null;
+  orderedTools().forEach(({t,i})=>{ const key=KEYNAMES[pos]; KEYMAP[(key||'').toLowerCase()]=i;
+    if(t.grp!==lastG){ const lab=document.createElement('div'); lab.className='belt-g'; lab.textContent=t.grp; belt.appendChild(lab); lastG=t.grp; }
+    const d=document.createElement('div'); d.className='tool'+(i===sel?' sel':'');
+    d.innerHTML=`<span class="key">${key}</span><span class="ic">${t.ic}</span><span class="nm">${t.nm}</span>`;
+    d.onclick=()=>selectTool(i); belt.appendChild(d); pos++; }); }
+renderBelt();
+function selectTool(i){ if(!TOOLS[i])return; sel=i; document.querySelectorAll('.tool').forEach((el,k)=>el.classList.toggle('sel',k===i));
+  document.getElementById('wic').textContent=TOOLS[i].ic; document.getElementById('wnm').innerHTML=TOOLS[i].nm; }
+
+let res=12,std=8;
+function setBars(){ document.getElementById('resFill').style.width=Math.min(100,res)+'%';
+  document.getElementById('stdFill').style.width=Math.min(100,std)+'%';
+  document.getElementById('resPct').textContent=String(Math.round(Math.min(100,res))).padStart(2,'0')+'%';
+  document.getElementById('stdPct').textContent=String(Math.round(Math.min(100,std))).padStart(2,'0')+'%'; }
+
+// transient visual effects on the world
+const fx=[]; let shake=0;
+function toast(t){ const el=document.getElementById('toast');
+  el.querySelector('.did').textContent=t.did; el.querySelector('.cost').textContent=t.cost; el.querySelector('.tag').textContent=t.tag;
+  el.classList.add('show'); clearTimeout(toast._t); toast._t=setTimeout(()=>el.classList.remove('show'),3600); }
+
+let jamOn=0, cinematic=0;
+// permanent dead zones the player leaves behind — chaos that does not heal
+const zones=[]; // {x,y,r,kind}
+// tool pickups scattered on the street (GTA weapon crates)
+const pickups=[]; (function(){ const r=rng(72); const found=TOOLS.filter(t=>t.locked);
+  found.forEach((t,i)=>{ let gx,gy; do{ gx=Math.floor(r()*GRID); gy=Math.floor(r()*GRID); }while(gx===1&&gy===4);
+    pickups.push({x:gx*CELL+ROAD/2,y:gy*CELL+ROAD/2,tool:t.id,taken:false}); });
+})();
+function inZone(x,y){ for(const z of zones){ if(Math.hypot(x-z.x,y-z.y)<z.r) return z; } return null; }
+// cop cars: spawn as heat climbs, they cruise the grid hunting
+const cops=[];
+function spawnCop(){ const edge=Math.floor(Math.random()*4); let x,y;
+  if(edge===0){x=0;y=Math.random()*WORLD;} else if(edge===1){x=WORLD;y=Math.random()*WORLD;}
+  else if(edge===2){x=Math.random()*WORLD;y=0;} else {x=Math.random()*WORLD;y=WORLD;}
+  cops.push({x,y,vx:0,vy:0,flash:0}); }
+function react(x,y,rad,opt){
+  npcs.forEach(n=>{ if(Math.hypot(n.x-x,n.y-y)<rad){ n.panic=Math.max(n.panic,opt.panic||70); n.phone=opt.phone||opt.panic||70; n.nosig=!!opt.nosig; } });
+  iot.forEach(d=>{ if(d.permDead)return; if(Math.hypot(d.x-x,d.y-y)<rad){ d.rattle=Math.max(d.rattle,opt.rattle||40);
+    if(opt.killIoT){ d.permDead=true; stats.devices++; burst(d.x,d.y,5,['#e8c14a','#fff']); } } });
+}
+function burst(x,y,n,cols){ for(let k=0;k<n;k++){ const a=Math.random()*7,sp=1.5+Math.random()*3.5;
+  fx.push({type:'p',x,y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,t:0,life:20+Math.random()*14,c:cols[k%cols.length],s:2+Math.random()*3}); } }
+function debris(x,y,n){ for(let k=0;k<n;k++){ const a=Math.random()*7,sp=2+Math.random()*3;
+  fx.push({type:'deb',x,y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-2,t:0,life:26+Math.random()*10,r:Math.random()*7}); } }
+function hitText(x,y,txt,c){ fx.push({type:'ht',x,y,t:0,life:34,txt,c}); }
+function deadX(x,y){ fx.push({type:'boom',x,y,t:0,col:'#e0685f'}); }
+function nearestCam(pred){ pred=pred||(c=>!c.smashed); let best=null,bd=1e9; cams.forEach(c=>{ if(!pred(c))return; const d=Math.hypot(c.x-P.x,c.y-P.y); if(d<bd){bd=d;best=c;} }); return {c:best,d:bd}; }
+function nearestCar(){ let best=null,bd=1e9; cars.forEach(c=>{ if(!c.plate)return; const d=Math.hypot(c.x-P.x,c.y-P.y); if(d<bd){bd=d;best=c;} }); return {c:best,d:bd}; }
+
+let busy=0, freeze=0, zoom=1, flashA=0;
+function punch(z,fr,fl){ zoom=z; freeze=fr; flashA=fl; }
+function useTool(){ if(busy>0)return; const t=TOOLS[sel];
+  if(t.locked){ flashPrompt('locked — find it out on the street'); return; }
+  busy=28; stats[t.id]=(stats[t.id]||0)+1;
+  if(t.needCam){ const pred = t.laser ? (c=>!c.smashed&&!c.blinded) : (c=>!c.smashed);
+    const {c,d}=nearestCam(pred); if(!c||d>t.range){ flashPrompt(t.laser?'no lens in reach':'no camera in reach'); stats[t.id]--; busy=0; return; }
+    if(t.laser){ c.dead=true; c.blinded=true;
+      fx.push({type:'beam',x:P.x,y:P.y,tx:c.x,ty:c.y,t:0}); fx.push({type:'boom',x:c.x,y:c.y,t:0,col:'#fff'});
+      hitText(c.x,c.y,'BLIND','#9fe3ff'); shake=8; punch(1.04,4,.5); }
+    else { c.dead=true; c.smashed=true; const ang=Math.atan2(c.y-P.y,c.x-P.x);
+      fx.push({type:'swing',x:P.x,y:P.y,t:0}); fx.push({type:'boom',x:c.x,y:c.y,t:0,col:'#e8c14a'});
+      fx.push({type:'fling',x:c.x,y:c.y-8,vx:Math.cos(ang)*7+2,vy:-9,g:.5,rot:0,vr:.4,t:0,life:70,kind:'cam'});
+      burst(c.x,c.y,20,['#e8c14a','#fff','#e0685f']); debris(c.x,c.y,10);
+      hitText(c.x,c.y,'SMASH!','#e8c14a'); shake=20; punch(1.10,8,.32); } }
+  else if(t.needCar){ const {c,d}=nearestCar(); if(!c||d>t.range){ flashPrompt('no car in reach'); stats[t.id]--; busy=0; return; }
+    c.plate=false;
+    if(t.flip){ fx.push({type:'boom',x:c.x,y:c.y,t:0,col:'#59a0ff'}); hitText(P.x,P.y-10,'FLIPPED','#59a0ff'); shake=7; punch(1.04,4,.25); }
+    else { const ang=Math.atan2(c.y-P.y,c.x-P.x); fx.push({type:'kick',x:P.x,y:P.y,t:0});
+      fx.push({type:'plateroll',x:c.x,y:c.y,vx:Math.cos(ang)*5+3,vy:0,spin:0,t:0,life:150});
+      burst(c.x,c.y,12,['#e8e4d0','#c8b34a']); hitText(P.x,P.y-10,'THWACK!','#fff'); shake=14; punch(1.07,6,.35); } }
+  else if(t.id==='deauth'){ fx.push({type:'ring',x:P.x,y:P.y,t:0,r1:t.range}); fx.push({type:'ring',x:P.x,y:P.y,t:-6,r1:t.range});
+    zones.push({x:P.x,y:P.y,r:t.range,kind:'deauth'});
+    cams.forEach(c=>{ if(!c.dead&&Math.hypot(c.x-P.x,c.y-P.y)<t.range){ c.dead=true; c.perm=true; deadX(c.x,c.y); } });
+    react(P.x,P.y,t.range,{panic:200,phone:200,killIoT:true,nosig:false,spark:true});
+    burst(P.x,P.y,16,['#e0685f','#ff9a8a']); hitText(P.x,P.y-14,'BLACKOUT','#e0685f'); shake=16; punch(1.05,5,.4); }
+  else if(t.id==='jam'){ zones.push({x:P.x,y:P.y,r:t.range,kind:'jam'});
+    react(P.x,P.y,t.range,{panic:200,phone:200,nosig:true,killIoT:true});
+    hitText(P.x,P.y-14,'JAMMING','#59a0ff'); shake=6; punch(1.03,3,.2); }
+  else if(t.id==='tac'){ fx.push({type:'blackout',t:0,life:130}); zones.push({x:P.x,y:P.y,r:t.range||360,kind:'tac'});
+    cams.forEach(c=>{ if(!c.dead&&Math.hypot(c.x-P.x,c.y-P.y)<520){ c.dead=true; c.perm=true; } });
+    react(P.x,P.y,520,{panic:220,phone:220,nosig:true,killIoT:true});
+    hitText(P.x,P.y-14,'CELL DOWN','#fff'); shake=14; punch(1.04,6,.45); }
+  else if(t.id==='gps'||t.id==='imsi'||t.id==='ble'){ zones.push({x:P.x,y:P.y,r:t.range,kind:t.id});
+    react(P.x,P.y,t.range,{panic:200,phone:200,nosig:t.id!=='ble',killIoT:t.id!=='ble'});
+    fx.push({type:'ring',x:P.x,y:P.y,t:0,r1:t.range});
+    hitText(P.x,P.y-14,t.id==='imsi'?'TOWER UP':(t.id==='gps'?'NO FIX':'BLE STORM'), t.id==='imsi'?'#e0685f':'#59a0ff'); shake=8; punch(1.04,4,.3); }
+  else if(t.self){ fx.push({type:'wrap',x:P.x,y:P.y,t:0,life:28});
+    const lbl={faraday:'GONE DARK',mac:'NEW ID',wallet:'CARDS SEALED'}[t.id]||'DARK';
+    hitText(P.x,P.y-14,lbl,'#59a0ff'); shake=3; punch(1.02,2,.15); }
+  else if(t.id==='sim'){ fx.push({type:'simcook',x:P.x,y:P.y,t:0,life:150}); cinematic=150; }
+  if(t.id!=='sim'){ res=Math.max(0,Math.min(100,res+t.res)); std=Math.min(100,std+t.std); setBars(); toast(t); }
+}
+function flashPrompt(msg){ const p=document.getElementById('prompt'); p.textContent=msg; p.classList.add('show');
+  clearTimeout(flashPrompt._t); flashPrompt._t=setTimeout(()=>p.classList.remove('show'),1400); }
+
+// ============================================================ update + render
+let camX=0,camY=0;
+function update(){
+  if(cinematic>0)cinematic--;
+  let vx=0,vy=0;
+  if(cinematic<=0){
+    if(keys['w']||keys['arrowup'])vy-=1; if(keys['s']||keys['arrowdown'])vy+=1;
+    if(keys['a']||keys['arrowleft'])vx-=1; if(keys['d']||keys['arrowright'])vx+=1;
+  }
+  if(vx||vy){ const m=Math.hypot(vx,vy); vx/=m;vy/=m; P.x+=vx*P.speed*3; P.y+=vy*P.speed*3; P.ang=Math.atan2(vy,vx); }
+  P.x=Math.max(30,Math.min(WORLD-30,P.x)); P.y=Math.max(30,Math.min(WORLD-30,P.y));
+  pickups.forEach(pk=>{ if(!pk.taken && Math.hypot(pk.x-P.x,pk.y-P.y)<26){ pk.taken=true;
+    const t=TOOLS.find(x=>x.id===pk.tool); t.locked=false; renderBelt();
+    flashPrompt('FOUND: '+t.nm.replace('<br>',' ')); } });
+  camX=P.x-W/2; camY=P.y-H/2;
+  if(busy>0)busy--; if(shake>0)shake-=.6; if(jamOn>0)jamOn--;
+  cams.forEach(c=>{ if(c.flick>0)c.flick--; });
+  // pedestrians: anyone standing in a dead zone keeps shaking with an X, forever
+  npcs.forEach(n=>{ n.turn--; if(n.turn<=0){ const a=Math.random()*7; n.vx=Math.cos(a)*.5; n.vy=Math.sin(a)*.5; n.turn=60+Math.random()*120; }
+    const z=inZone(n.x,n.y);
+    if(z){ if(!n._counted){ n._counted=true; stats.residents++; } n.panic=20; n.phone=20; n.nosig=(z.kind!=='ble');
+      n.x+=(Math.random()-.5)*1.4; n.y+=(Math.random()-.5)*1.4; }
+    else if(n.panic>0){ n.x+=(Math.random()-.5)*1.2; n.y+=(Math.random()-.5)*1.2; n.panic--; if(n.phone>0)n.phone--; }
+    else { n.x+=n.vx; n.y+=n.vy; }
+    n.x=Math.max(20,Math.min(WORLD-20,n.x)); n.y=Math.max(20,Math.min(WORLD-20,n.y)); });
+  // IoT: a device in a dead zone stays dead and keeps beeping red, forever
+  iot.forEach(d=>{ if(d.rattle>0)d.rattle--;
+    if(inZone(d.x,d.y) && !d.permDead){ d.permDead=true; stats.devices++; } });
+  // cameras inside a zone stay dead
+  cams.forEach(c=>{ if(!c.dead && inZone(c.x,c.y)){ c.dead=true; c.perm=true; } });
+
+  // heat spawns cops
+  const wantCops=Math.min(6,Math.floor(res/18));
+  if(cops.length<wantCops && Math.random()<.03) spawnCop();
+  cops.forEach(c=>{ const dx=P.x-c.x, dy=P.y-c.y, d=Math.hypot(dx,dy)||1;
+    const spd=2.4; c.x+=dx/d*spd; c.y+=dy/d*spd; c.ang=Math.atan2(dy,dx); c.flash=(c.flash+1)%20; });
+  // waypoint: chevron to goal, edge-locked when off screen
+  updateWaypoint();
+  // reaching the goal ends the week
+  if(Math.hypot(goal.x-P.x,goal.y-P.y)<40 && !update._won){ update._won=true; setTimeout(showDebrief,500); }
+}
+
+function updateWaypoint(){
+  const chev=document.getElementById('chev'), cd=document.getElementById('chevD');
+  const dx=goal.x-P.x, dy=goal.y-P.y, dist=Math.hypot(dx,dy);
+  cd.textContent=Math.round(dist/4)+' m';
+  document.getElementById('jobD').textContent = update._won
+    ? 'made it — press R to run the week back' : Math.round(dist/4)+' m to the marker · stay unresolved';
+  // screen position of goal
+  const sxp=(goal.x-camX-W/2)*zoom+W/2, syp=(goal.y-camY-H/2)*zoom+H/2;
+  const onScreen = sxp>40&&sxp<W-40&&syp>80&&syp<H-120;
+  if(onScreen){ chev.style.display='none'; return; }
+  chev.style.display='block';
+  const ang=Math.atan2(dy,dx);
+  const mx2=W/2, my2=H/2, rad=Math.min(W,H)/2-70;
+  let ex=mx2+Math.cos(ang)*rad, ey=my2+Math.sin(ang)*rad;
+  ex=Math.max(30,Math.min(W-76,ex)); ey=Math.max(60,Math.min(H-150,ey));
+  chev.style.left=ex+'px'; chev.style.top=ey+'px';
+  chev.style.transform='rotate('+(ang+Math.PI/2)+'rad)';
+}
+function road(a,b){ return true; }
+function draw(){
+  const sx=(shake?(Math.random()-.5)*shake:0), sy=(shake?(Math.random()-.5)*shake:0);
+  ctx.save();
+  ctx.translate(W/2,H/2); ctx.scale(zoom,zoom); ctx.translate(-W/2,-H/2);
+  ctx.translate(-camX+sx,-camY+sy);
+  // asphalt base
+  ctx.fillStyle='#191c24'; ctx.fillRect(camX-sx,camY-sy,W,H);
+  // roads: fill whole world with asphalt already; draw block ground + sidewalks + buildings on top
+  // sidewalks + block ground
+  for(let gy=0;gy<GRID;gy++)for(let gx=0;gx<GRID;gx++){
+    const bx=gx*CELL+ROAD, by=gy*CELL+ROAD;
+    ctx.fillStyle='#2b303c'; ctx.fillRect(bx-14,by-14,BLOCK+28,BLOCK+28); // sidewalk
+    ctx.fillStyle='#20242e'; ctx.fillRect(bx,by,BLOCK,BLOCK); // lot
+  }
+  // lane markings on roads (only near viewport)
+  ctx.strokeStyle='#c8b34a'; ctx.lineWidth=3; ctx.setLineDash([26,30]); ctx.globalAlpha=.75;
+  for(let g=0;g<=GRID;g++){ const c=g*CELL+ROAD/2;
+    ctx.beginPath();ctx.moveTo(c,camY-60);ctx.lineTo(c,camY+H+60);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(camX-60,c);ctx.lineTo(camX+W+60,c);ctx.stroke(); }
+  ctx.setLineDash([]); ctx.globalAlpha=1;
+  // ---- permanent dead zones (chaos you left behind) ----
+  const zc={deauth:'224,104,95',tac:'224,80,80',jam:'90,140,255',gps:'120,200,255',imsi:'255,90,90',ble:'90,180,255'};
+  zones.forEach(z=>{ const rgb=zc[z.kind]||'224,104,95';
+    ctx.save(); ctx.fillStyle='rgba('+rgb+',0.07)'; ctx.beginPath();ctx.arc(z.x,z.y,z.r,0,7);ctx.fill();
+    ctx.setLineDash([10,8]); ctx.strokeStyle='rgba('+rgb+',0.5)'; ctx.lineWidth=2; ctx.beginPath();ctx.arc(z.x,z.y,z.r,0,7);ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle='rgba('+rgb+',0.9)'; ctx.font='800 10px ui-monospace,monospace'; ctx.textAlign='center';
+    ctx.fillText('☠ '+z.kind.toUpperCase()+' DEAD ZONE',z.x,z.y-z.r+16); ctx.textAlign='left'; ctx.restore(); });
+  // buildings (with a faux-height offset shadow)
+  buildings.forEach(b=>{
+    if(b.x> camX+W+40||b.x+b.w<camX-40||b.y>camY+H+40||b.y+b.h<camY-40) return;
+    ctx.fillStyle='rgba(0,0,0,.4)'; ctx.fillRect(b.x+b.hgt,b.y+b.hgt,b.w,b.h);
+    ctx.fillStyle=b.c; ctx.fillRect(b.x,b.y,b.w,b.h);
+    ctx.strokeStyle='rgba(0,0,0,.4)'; ctx.lineWidth=2; ctx.strokeRect(b.x,b.y,b.w,b.h);
+    if(b.ac){ ctx.fillStyle='#41485a'; ctx.fillRect(b.x+b.w*0.3,b.y+b.h*0.3,14,14); }
+  });
+  // parked cars
+  cars.forEach(c=>{ if(c.x>camX+W+40||c.x<camX-40||c.y>camY+H+40||c.y<camY-40)return;
+    ctx.save(); ctx.translate(c.x,c.y);
+    ctx.fillStyle='rgba(0,0,0,.35)'; ctx.fillRect(-c.w/2+3,-c.h/2+3,c.w,c.h);
+    ctx.fillStyle=c.c; roundRect(-c.w/2,-c.h/2,c.w,c.h,6); ctx.fill();
+    ctx.fillStyle='rgba(255,255,255,.12)'; roundRect(-c.w/2+5,-c.h/2+5,c.w-10,c.h-10,4); ctx.fill();
+    if(c.plate){ ctx.fillStyle='#e8e4d0'; const pw=c.w>c.h?12:10; ctx.fillRect(c.w>c.h?c.w/2-3:-6, c.w>c.h?-6:c.h/2-3, c.w>c.h?4:12, c.w>c.h?12:4); }
+    ctx.restore(); });
+  // camera cones + boxes
+  cams.forEach(c=>{ if(Math.abs(c.x-P.x)>W||Math.abs(c.y-P.y)>H)return;
+    if(!c.dead){ ctx.save(); ctx.translate(c.x,c.y); ctx.rotate(c.dir);
+      const grd=ctx.createLinearGradient(0,0,150,0); grd.addColorStop(0,'rgba(224,104,95,.30)'); grd.addColorStop(1,'rgba(224,104,95,0)');
+      ctx.fillStyle=grd; ctx.beginPath(); ctx.moveTo(10,0); ctx.lineTo(150,-70); ctx.lineTo(150,70); ctx.closePath(); ctx.fill(); ctx.restore(); }
+    ctx.fillStyle=c.dead?'#3a3f4a':'#4a5162'; roundRect(c.x-10,c.y-8,20,16,3); ctx.fill();
+    if(c.dead){ ctx.strokeStyle='#e0685f'; ctx.lineWidth=2; ctx.beginPath();ctx.moveTo(c.x-8,c.y-6);ctx.lineTo(c.x+8,c.y+6);ctx.moveTo(c.x+8,c.y-6);ctx.lineTo(c.x-8,c.y+6);ctx.stroke();
+      if(Math.floor(Date.now()/400)%2){ ctx.fillStyle='#e0685f'; ctx.beginPath();ctx.arc(c.x,c.y-13,2.6,0,7);ctx.fill(); } }
+    else { ctx.fillStyle='#e0685f'; ctx.beginPath(); ctx.arc(c.x-11,c.y,3.4,0,7); ctx.fill(); }
+  });
+  // ---- IoT devices on buildings ----
+  iot.forEach(d=>{ if(Math.abs(d.x-P.x)>W||Math.abs(d.y-P.y)>H)return;
+    const jx=d.rattle>0?(Math.random()-.5)*d.rattle*0.3:0, jy=d.rattle>0?(Math.random()-.5)*d.rattle*0.3:0;
+    ctx.save(); ctx.translate(d.x+jx,d.y+jy);
+    const dead=d.permDead;
+    const col={bell:'#4a6a9a',cam:'#8a5a5a',router:'#4a8a6a',thermo:'#9a8a4a'}[d.kind];
+    ctx.fillStyle=dead?'#3a3f4a':col; roundRect(-7,-7,14,14,3); ctx.fill();
+    // status light
+    const beep=Math.floor(Date.now()/350)%2;
+    ctx.fillStyle=dead?(beep?'#e0685f':'#5a2020'):'#8be08b'; ctx.beginPath();ctx.arc(0,0,2.6,0,7);ctx.fill();
+    if(dead && beep){ ctx.fillStyle='#e0685f'; ctx.font='800 11px system-ui'; ctx.textAlign='center'; ctx.fillText('!',0,-10); ctx.textAlign='left'; }
+    if(d.rattle>10 && !dead){ ctx.strokeStyle='rgba(255,220,120,.7)'; ctx.lineWidth=1.5;
+      ctx.beginPath();ctx.arc(0,0,10+Math.sin(d.rattle)*2,0,7);ctx.stroke(); }
+    ctx.restore(); });
+
+  // ---- pedestrians ----
+  npcs.forEach(n=>{ if(Math.abs(n.x-P.x)>W||Math.abs(n.y-P.y)>H)return;
+    const jx=n.panic>0?(Math.random()-.5)*2.2:0, jy=n.panic>0?(Math.random()-.5)*2.2:0;
+    ctx.save(); ctx.translate(n.x+jx,n.y+jy);
+    ctx.fillStyle='rgba(0,0,0,.3)'; ctx.beginPath();ctx.ellipse(1,2,8,8,0,0,7);ctx.fill();
+    ctx.fillStyle=n.c; roundRect(-7,-5,14,15,6); ctx.fill();            // shoulders
+    ctx.fillStyle='#caa06f'; ctx.beginPath();ctx.arc(0,-4,6,0,7);ctx.fill(); // head
+    if(n.phone>0){ // phone up + shaking, panic bubble
+      const px=(Math.random()-.5)*3;
+      ctx.fillStyle='#0c1018'; ctx.fillRect(-3+px,-18,6,9);
+      ctx.fillStyle=n.nosig?'#e0685f':'#59a0ff'; ctx.fillRect(-2+px,-17,4,6);
+      ctx.fillStyle='#fff'; ctx.font='800 12px system-ui'; ctx.textAlign='center';
+      ctx.fillText(n.nosig?'✕':'!',0,-22); ctx.textAlign='left';
+    }
+    ctx.restore(); });
+
+  // goal: GTA marker (glowing floor ring + rotating pillar of light)
+  ctx.save(); ctx.translate(goal.x,goal.y);
+  const t=Date.now()/600;
+  ctx.fillStyle='rgba(232,193,74,'+(0.14+0.06*Math.sin(t*2))+')'; ctx.beginPath();ctx.arc(0,0,46,0,7);ctx.fill();
+  ctx.strokeStyle='rgba(232,193,74,.7)'; ctx.lineWidth=3; ctx.beginPath();ctx.arc(0,0,30,t,t+4.2);ctx.stroke();
+  // pillar
+  const g=ctx.createLinearGradient(0,-70,0,0); g.addColorStop(0,'rgba(232,193,74,0)'); g.addColorStop(1,'rgba(232,193,74,.5)');
+  ctx.fillStyle=g; ctx.beginPath(); ctx.moveTo(-16,0);ctx.lineTo(-9,-70);ctx.lineTo(9,-70);ctx.lineTo(16,0);ctx.closePath();ctx.fill();
+  // chevron marker floating
+  const yb=-52+Math.sin(t*3)*4; ctx.fillStyle='#e8c14a';
+  ctx.beginPath();ctx.moveTo(0,yb+14);ctx.lineTo(-11,yb);ctx.lineTo(-5,yb);ctx.lineTo(-5,yb-10);ctx.lineTo(5,yb-10);ctx.lineTo(5,yb);ctx.lineTo(11,yb);ctx.closePath();ctx.fill();
+  ctx.restore();
+
+  // range preview for the selected tool
+  const T=TOOLS[sel];
+  if(T.range>0 && T.range<900){ ctx.save(); ctx.setLineDash([8,8]); ctx.lineWidth=2;
+    const pr = T.laser?(c=>!c.smashed&&!c.blinded):(c=>!c.smashed);
+    ctx.strokeStyle=(T.needCam?nearestCam(pr).d:(T.needCar?nearestCar().d:0))<=T.range || (!T.needCam&&!T.needCar)
+      ? 'rgba(232,193,74,.55)':'rgba(224,104,95,.4)';
+    ctx.beginPath();ctx.arc(P.x,P.y,T.range,0,7);ctx.stroke(); ctx.setLineDash([]); ctx.restore(); }
+
+  // ---- tool pickups (GTA weapon crates) ----
+  pickups.forEach(pk=>{ if(pk.taken)return; if(Math.abs(pk.x-P.x)>W||Math.abs(pk.y-P.y)>H)return;
+    const bob=Math.sin(Date.now()/300)*3, tool=TOOLS.find(t=>t.id===pk.tool);
+    ctx.save(); ctx.translate(pk.x,pk.y+bob);
+    ctx.fillStyle='rgba(232,193,74,.15)'; ctx.beginPath();ctx.arc(0,0,24,0,7);ctx.fill();
+    ctx.fillStyle='#1a1e28'; ctx.strokeStyle='#e8c14a'; ctx.lineWidth=2; roundRect(-14,-14,28,28,5); ctx.fill(); ctx.stroke();
+    ctx.font='18px system-ui'; ctx.textAlign='center'; ctx.fillText(tool.ic,0,6); ctx.textAlign='left';
+    ctx.restore(); });
+
+  // ---- cop cars hunting ----
+  cops.forEach(c=>{ if(Math.abs(c.x-P.x)>W+60||Math.abs(c.y-P.y)>H+60)return;
+    ctx.save(); ctx.translate(c.x,c.y); ctx.rotate((c.ang||0)+Math.PI/2);
+    ctx.fillStyle='rgba(0,0,0,.4)'; roundRect(-13,-24,26,48,7); ctx.fill();
+    ctx.fillStyle='#20242e'; roundRect(-14,-26,28,52,8); ctx.fill();
+    ctx.fillStyle='#e9ecf2'; roundRect(-14,-6,28,14,4); ctx.fill(); // white door band
+    // light bar
+    ctx.fillStyle=c.flash<10?'#e0685f':'#59a0ff'; ctx.fillRect(-9,-22,7,5);
+    ctx.fillStyle=c.flash<10?'#59a0ff':'#e0685f'; ctx.fillRect(2,-22,7,5);
+    ctx.restore();
+    // searchlight cone toward player-ish
+    ctx.save(); ctx.translate(c.x,c.y); ctx.rotate((c.ang||0));
+    ctx.fillStyle='rgba(255,255,180,.10)'; ctx.beginPath();ctx.moveTo(20,0);ctx.lineTo(120,-46);ctx.lineTo(120,46);ctx.closePath();ctx.fill();
+    ctx.restore(); });
+
+  drawFX();
+
+  // player (top-down GTA sprite)
+  ctx.save(); ctx.translate(P.x,P.y); ctx.rotate(P.ang+Math.PI/2);
+  ctx.fillStyle='rgba(0,0,0,.4)'; ctx.beginPath(); ctx.ellipse(2,4,15,15,0,0,7); ctx.fill();
+  // shoulders / hoodie
+  ctx.fillStyle='#20242e'; roundRect(-14,-8,28,26,9); ctx.fill();
+  ctx.fillStyle='#e8c14a'; ctx.fillRect(-1,-6,2,20); // chain glint down back
+  // arms
+  ctx.fillStyle='#191c25'; roundRect(-18,-4,7,18,4); ctx.fill(); roundRect(11,-4,7,18,4); ctx.fill();
+  // head
+  ctx.fillStyle='#191c25'; ctx.beginPath(); ctx.arc(0,-6,11,0,7); ctx.fill(); // hood
+  ctx.fillStyle='#c98a5e'; ctx.beginPath(); ctx.arc(0,-8,8,0,7); ctx.fill(); // face
+  ctx.fillStyle='#07090d'; ctx.fillRect(-8,-11,16,5); // shades from above
+  ctx.restore();
+
+  ctx.restore();
+  drawMini();
+}
+function roundRect(x,y,w,h,r){ ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath(); }
+
+function drawFX(){ for(let i=fx.length-1;i>=0;i--){ const f=fx[i]; f.t++;
+  if(f.type==='swing'){ ctx.strokeStyle='rgba(255,255,255,'+(1-f.t/12)+')'; ctx.lineWidth=6;
+    ctx.beginPath(); ctx.arc(f.x,f.y,40,-1.2+f.t*.18,-1.2+f.t*.18+1); ctx.stroke(); if(f.t>12)fx.splice(i,1); }
+  else if(f.type==='spark'){ for(let k=0;k<6;k++){ const a=k/6*7+f.t; ctx.fillStyle='rgba(232,193,74,'+(1-f.t/16)+')';
+    ctx.fillRect(f.x+Math.cos(a)*f.t*3,f.y+Math.sin(a)*f.t*3,3,3);} if(f.t>16)fx.splice(i,1); }
+  else if(f.type==='kick'){ ctx.fillStyle='#fff'; ctx.font='800 22px system-ui'; ctx.fillText('THWACK',f.x-24,f.y-24-f.t); if(f.t>18)fx.splice(i,1); }
+  else if(f.type==='platepop'){ ctx.fillStyle='#e8e4d0'; ctx.save();ctx.translate(f.x+f.t*4,f.y-f.t*2);ctx.rotate(f.t*.4);ctx.fillRect(-8,-4,16,8);ctx.restore(); if(f.t>18)fx.splice(i,1); }
+  else if(f.type==='ring'){ const r=Math.max(0,f.t)/18*f.r1; ctx.strokeStyle='rgba(224,104,95,'+(1-f.t/18)+')'; ctx.lineWidth=5;
+    ctx.beginPath();ctx.arc(f.x,f.y,r,0,7);ctx.stroke(); if(f.t>18)fx.splice(i,1); }
+  else if(f.type==='field'){ ctx.fillStyle='rgba(90,120,255,'+(0.10*(1-f.t/f.life))+')'; ctx.beginPath();ctx.arc(f.x,f.y,f.r,0,7);ctx.fill();
+    ctx.strokeStyle='rgba(120,150,255,'+(0.4*(1-f.t/f.life))+')';ctx.lineWidth=2;ctx.stroke(); if(f.t>f.life)fx.splice(i,1); }
+  else if(f.type==='burn'){ for(let k=0;k<8;k++){ const a=k/8*7; ctx.fillStyle=['#ffb347','#e0685f','#ffd98a'][k%3];
+    ctx.beginPath();ctx.arc(f.x+Math.cos(a)*4,f.y-4-f.t*1.4+Math.sin(a)*4,Math.max(0,6-f.t*.2),0,7);ctx.fill();} if(f.t>26)fx.splice(i,1); }
+  else if(f.type==='beam'){ ctx.strokeStyle='rgba(159,227,255,'+(1-f.t/8)+')'; ctx.lineWidth=3;
+    ctx.beginPath();ctx.moveTo(f.x,f.y-20);ctx.lineTo(f.tx,f.ty);ctx.stroke();
+    ctx.fillStyle='rgba(255,255,255,'+(1-f.t/8)+')';ctx.beginPath();ctx.arc(f.tx,f.ty,10-f.t,0,7);ctx.fill(); if(f.t>8)fx.splice(i,1); }
+  else if(f.type==='boom'){ const r=f.t*4; ctx.strokeStyle=f.col; ctx.globalAlpha=Math.max(0,1-f.t/14); ctx.lineWidth=4;
+    ctx.beginPath();ctx.arc(f.x,f.y,r,0,7);ctx.stroke(); ctx.globalAlpha=1; if(f.t>14)fx.splice(i,1); }
+  else if(f.type==='p'){ f.x+=f.vx;f.y+=f.vy;f.vx*=.92;f.vy*=.92; ctx.globalAlpha=Math.max(0,1-f.t/f.life);
+    ctx.fillStyle=f.c; ctx.fillRect(f.x,f.y,f.s,f.s); ctx.globalAlpha=1; if(f.t>f.life)fx.splice(i,1); }
+  else if(f.type==='deb'){ f.x+=f.vx;f.y+=f.vy;f.vy+=.28; ctx.globalAlpha=Math.max(0,1-f.t/f.life);
+    ctx.fillStyle='#3a3f4a'; ctx.save();ctx.translate(f.x,f.y);ctx.rotate(f.t*.3);ctx.fillRect(-f.r/2,-f.r/2,f.r,f.r);ctx.restore(); ctx.globalAlpha=1; if(f.t>f.life)fx.splice(i,1); }
+  else if(f.type==='ht'){ const p=f.t/f.life; ctx.globalAlpha=Math.max(0,1-p); ctx.fillStyle=f.c;
+    ctx.font='900 '+(20+p*10)+'px system-ui'; ctx.textAlign='center'; ctx.fillText(f.txt,f.x,f.y-f.t*1.1);
+    ctx.textAlign='left'; ctx.globalAlpha=1; if(f.t>f.life)fx.splice(i,1); }
+  else if(f.type==='fling'){ f.x+=f.vx; f.y+=f.vy; f.vy+=f.g; if(f.y>f.startY+40){ f.y=f.startY+40; f.vy*=-.4; f.vx*=.7; } f.rot+=f.vr;
+    ctx.save(); ctx.translate(f.x,f.y); ctx.rotate(f.rot);
+    ctx.fillStyle='#4a5162'; roundRect(-11,-8,22,16,3); ctx.fill();
+    ctx.fillStyle='#e0685f'; ctx.beginPath();ctx.arc(-11,0,3,0,7);ctx.fill();
+    ctx.restore(); if(f.t===1)f.startY=f.y; if(f.t>f.life)fx.splice(i,1); }
+  else if(f.type==='plateroll'){ f.x+=f.vx; f.vx*=.985; f.spin+=f.vx*0.12;
+    ctx.save(); ctx.translate(f.x,f.y+Math.abs(Math.sin(f.spin))* -2);
+    // plate seen on edge, rolling: squash by cos(spin)
+    const sq=Math.abs(Math.cos(f.spin)); ctx.scale(Math.max(.15,sq),1);
+    ctx.fillStyle='#e8e4d0'; roundRect(-9,-13,18,26,3); ctx.fill();
+    ctx.strokeStyle='#111'; ctx.lineWidth=2; ctx.strokeRect(-9,-13,18,26);
+    ctx.restore();
+    if(f.vx<.4||f.t>f.life){ ctx.save(); ctx.translate(f.x,f.y); ctx.fillStyle='#e8e4d0'; ctx.fillRect(-9,-3,18,6); ctx.restore(); if(f.t>f.life)fx.splice(i,1); } }
+  else if(f.type==='simcook'){ const p=f.t/f.life;
+    // hand holds the SIM up above player; flame builds slow, then smolders
+    const hx=f.x, hy=f.y-34;
+    // lighter flame (grows 0..0.4, holds, shrinks to smolder)
+    let fl = p<.35 ? p/.35 : (p<.7 ? 1 : Math.max(.12, 1-(p-.7)/.3));
+    // SIM char color as it cooks
+    const char = p<.4?'#e8c14a' : p<.75? '#8a5a1a' : '#2a221a';
+    // curl + drop after .8
+    const drop = p>.8 ? (p-.8)/.2 : 0;
+    ctx.save(); ctx.translate(hx, hy + drop*40); ctx.rotate(drop*1.2);
+    ctx.fillStyle=char; ctx.beginPath(); ctx.moveTo(-7,-9); ctx.lineTo(4,-9); ctx.lineTo(9,-4); ctx.lineTo(9,9-drop*4); ctx.lineTo(-7,9); ctx.closePath(); ctx.fill();
+    ctx.fillStyle='#6a4a10'; ctx.fillRect(-3,-3,7,6);
+    ctx.restore();
+    // flame under it
+    if(fl>0.05){ ctx.save(); ctx.translate(hx, hy+14);
+      const g=ctx.createRadialGradient(0,0,0,0,-8*fl,14*fl);
+      g.addColorStop(0,'#ffd98a'); g.addColorStop(.5,'#ffb347'); g.addColorStop(1,'rgba(224,104,95,0)');
+      ctx.fillStyle=g; ctx.beginPath(); ctx.moveTo(-6*fl,4); ctx.quadraticCurveTo(0,-22*fl,6*fl,4); ctx.closePath(); ctx.fill();
+      ctx.restore(); }
+    // smoke rising, thicker as it smolders
+    if(f.t%4===0 && p>.3){ fx.push({type:'smoke',x:hx+(Math.random()-.5)*6,y:hy-6,t:0,life:60,r:3}); }
+    // ember flick-off at the end
+    if(p>.82 && f.t%6===0){ burst(hx,hy+drop*40,3,['#e0685f','#ffb347']); }
+    if(f.t===Math.floor(f.life*.5)) hitText(hx,hy-20,'…smolder…','#ffb347');
+    if(f.t>f.life){ fx.splice(i,1); toast(TOOLS.find(t=>t.id==='sim')); res=Math.min(100,res+16); std=Math.min(100,std+9); setBars(); }
+  }
+  else if(f.type==='smoke'){ f.y-=.7; f.r+=.12; ctx.globalAlpha=Math.max(0,.35*(1-f.t/f.life)); ctx.fillStyle='#8a8f99';
+    ctx.beginPath();ctx.arc(f.x,f.y,f.r,0,7);ctx.fill(); ctx.globalAlpha=1; if(f.t>f.life)fx.splice(i,1); }
+  else if(f.type==='wrap'){ const p=f.t/f.life; ctx.save(); ctx.strokeStyle='rgba(90,160,255,'+(1-p)+')'; ctx.lineWidth=2;
+    const r=10+p*16; ctx.setLineDash([4,4]); ctx.strokeRect(P.x-r,P.y-r,r*2,r*2); ctx.setLineDash([]);
+    ctx.fillStyle='rgba(90,160,255,'+(0.15*(1-p))+')'; ctx.fillRect(P.x-r,P.y-r,r*2,r*2); ctx.restore(); if(f.t>f.life)fx.splice(i,1); }
+  else if(f.type==='blackout'){ if(f.t>f.life)fx.splice(i,1); }
+} }
+
+function drawMini(){ const S=168, sc=S/WORLD; mx.clearRect(0,0,S,S);
+  mx.fillStyle='#0c1018'; mx.fillRect(0,0,S,S);
+  // blocks
+  mx.fillStyle='#232936'; for(let gy=0;gy<GRID;gy++)for(let gx=0;gx<GRID;gx++){
+    mx.fillRect((gx*CELL+ROAD)*sc,(gy*CELL+ROAD)*sc,BLOCK*sc,BLOCK*sc); }
+  // cameras
+  cams.forEach(c=>{ mx.fillStyle=c.dead?'#3a3f4a':'#e0685f'; mx.fillRect(c.x*sc-2,c.y*sc-2,4,4); });
+  // goal
+  mx.fillStyle='#e8c14a'; mx.beginPath();mx.arc(goal.x*sc,goal.y*sc,4,0,7);mx.fill();
+  // pickups
+  pickups.forEach(pk=>{ if(pk.taken)return; mx.fillStyle='#e8c14a'; mx.fillRect(pk.x*sc-2,pk.y*sc-2,4,4); });
+  // cops (flashing)
+  cops.forEach(c=>{ mx.fillStyle=Math.floor(Date.now()/200)%2?'#59a0ff':'#e0685f'; mx.beginPath();mx.arc(c.x*sc,c.y*sc,3,0,7);mx.fill(); });
+  // dead zones
+  zones.forEach(z=>{ mx.strokeStyle='rgba(224,104,95,.5)'; mx.beginPath();mx.arc(z.x*sc,z.y*sc,z.r*sc,0,7);mx.stroke(); });
+  // player
+  mx.fillStyle='#8be08b'; mx.beginPath();mx.arc(P.x*sc,P.y*sc,4,0,7);mx.fill();
+  // viewport box
+  mx.strokeStyle='rgba(255,255,255,.25)';mx.lineWidth=1; mx.strokeRect(camX*sc,camY*sc,W*sc,H*sc);
+}
+
+// blackout overlay when tac fires
+function overlay(){ const b=fx.find(f=>f.type==='blackout');
+  if(b){ ctx.save(); ctx.fillStyle='rgba(4,6,12,'+(0.82*(1-b.t/b.life))+')'; ctx.fillRect(0,0,W,H); ctx.restore(); }
+  if(jamOn>0){ ctx.save(); ctx.fillStyle='rgba(60,90,200,'+(0.06*(jamOn/150))+')'; ctx.fillRect(0,0,W,H); ctx.restore(); }
+  if(flashA>0.02){ ctx.save(); ctx.globalCompositeOperation='screen'; ctx.fillStyle='rgba(255,255,255,'+flashA+')'; ctx.fillRect(0,0,W,H); ctx.restore(); } }
+
+let running=false;
+function loop(){ if(!running)return;
+  if(freeze>0){ freeze--; draw(); overlay(); requestAnimationFrame(loop); return; }
+  zoom+=(1-zoom)*.18; flashA*=.82;
+  update(); draw(); overlay(); requestAnimationFrame(loop); }
+
+function money(n){ return '$'+Math.round(n).toLocaleString(); }
+function showDebrief(){
+  running=false;
+  const jamOps = stats.jam+stats.tac+stats.gps+stats.imsi+stats.ble;   // FCC-relevant RF crimes
+  const camDmg = stats.bat*3000 + stats.laser*3000;                     // Flock unit ~ $3k
+  const fccFine = jamOps*48000;                                         // real precedent: $48k I-4 jammer, 2016
+  const carrierCalls = Math.round(stats.residents*0.7);
+  const ringTickets = stats.devices;
+  const cop = cops.length, warrants = stats.bat+stats.plate;
+  const chargeCount = stats.bat + stats.plate + stats.laser + jamOps;
+  const grand = camDmg + fccFine + stats.plate*500 + chargeCount*250;
+
+  const rows = [
+    ['Flock cameras you beat to death with a bat', stats.bat, stats.bat?'red':'ok',
+     stats.bat?`You, a privacy professional, brought a Louisville Slugger to a Fourth Amendment problem. ${stats.bat} counts of felony criminal mischief, about ${money(stats.bat*3000)} of Motorola\u2019s hardware, and a highlight reel that opposing counsel will enter into evidence under the word "athletic."`:'You walked up to a Flock camera, a privacy professional, and did nothing. No swing. No spray paint. Nothing. Somewhere a defense attorney is bored to tears.'],
+    ['Lenses you cooked with the IR floodlight', stats.laser, stats.laser?'red':'ok',
+     stats.laser?`${stats.laser}. Cleaner than the bat, stupider than doing nothing. The footage isn\u2019t gone \u2014 it\u2019s one overexposed frame with a person-shaped hole in it, timestamped, standing exactly where you stood.`:'Zero. You carried a silent, markless way to kill a camera for a week and drew it not once. A professional with a laser in his pocket who chose to be filmed instead. Cowardly.'],
+    ['License plates you punted into the storm drain', stats.plate, stats.plate?'red':'ok',
+     stats.plate?`${stats.plate}. You defeated the automated reader and instantly became the one vehicle on the road every human officer is specifically trained to stop on sight. Anonymous to pulled-over in a single kick.`:'Zero. Every plate in the city stayed bolted on and legible, quietly logging you into a federal database at thirty miles an hour, and you let them. Cowardly.'],
+    ['Phone numbers you set on fire on the sidewalk', stats.sim, stats.sim?'red':'ok',
+     stats.sim?`${stats.sim} clean breaks from a life that was not chasing you. You now hold ${stats.sim} number(s) with no history and no contacts, which is the precise profile every carrier flags as a burner before the call even connects. You did not go dark. You went suspicious.`:'Zero. You committed a full week of felonies on the same phone number you use to order pizza. Sentimental. Fully traceable. Cowardly.'],
+    ['Device identities you rolled to shake a tail', stats.mac, stats.mac?'red':'ok',
+     stats.mac?`${stats.mac}. You changed your device\u2019s name ${stats.mac} times and your actual behaviour zero. Same route, same hoodie, same pace, same coffee. The network stopped reading the ID and started reading the man, and the man is deeply, boringly recognizable.`:'Zero. Same MAC, same IMEI, same face, all week. A privacy professional who spoofs nothing is just a guy with a phone and a paper trail. Findable. Cowardly.'],
+    ['Times you jammed a federally protected radio band', jamOps, jamOps?'red':'ok',
+     jamOps?`${jamOps}. Each one a standalone federal crime under 47 U.S.C. \u00a7333. The FCC fined ONE Florida commuter $48,000 for ONE jammer in ONE car on the I-4. You ran ${jamOps} of them through a residential block like it was a middle-school science fair.`:'Zero. You had a pocket full of federal felonies and used none of them, like a coward who read the statute first. The FCC has never heard of you. Sad.'],
+    ['Strangers now on hold with their carrier because of you', carrierCalls, carrierCalls?'red':'ok',
+     carrierCalls?`${carrierCalls}. All of them lost signal mid-text and are, at this moment, describing your hoodie to a rep three time zones away who has never had less power to help a human being.`:'Zero. Every stranger on the block kept full bars and a functioning life, undisturbed by you, because you disturbed nothing. Considerate. Cowardly.'],
+    ['Ring doorbells that ratted themselves out as "offline"', ringTickets, ringTickets?'red':'ok',
+     ringTickets?`${ringTickets} smart doorbells went dark and auto-filed ${ringTickets} tickets with Amazon before you\u2019d left the block. The HOA chat has a suspect, a timeline, and a poll. You are winning the poll.`:'Zero. Every doorbell on the block is still online, still recording, still cheerfully uploading your face to a stranger\u2019s phone. You left them all running. Cowardly.'],
+    ['Permanent dead zones you carved into the map', zones.length, zones.length?'red':'ok',
+     zones.length?`${zones.length}. Whole chunks of city with no working phones, cameras, or doorbells. Forever. You did municipal zoning with an antenna and a felony.`:'Zero. The city works exactly as well as it did before you arrived, which is a devastating thing to be able to say about a man with your toolkit. Cowardly.'],
+    ['Squad cars circling with the light bar on', cop, cop?'red':'ok',
+     cop?`${cop}. Searchlights sweeping the exact block you turned into a Faraday cage. They cannot reach dispatch. Because of the jammer. That you are still standing inside.`:'Zero. Nobody is looking for you. You are a ghost \u2014 a ghost who committed no crimes and therefore had the single most boring Tuesday in this city\u2019s history.'],
+    ['Times you sealed your phone in a foil bag in public', stats.faraday+stats.wallet, (stats.faraday+stats.wallet)?'ok':'ok',
+     (stats.faraday+stats.wallet)?`${stats.faraday+stats.wallet}. The only legal moves you made all week, and every one of them made you look precisely like a man with something to hide, on camera, which you were.`:'Not once. The pouch, the wallet, the whole quiet legal toolkit \u2014 untouched. You wanted the bat. Be honest with yourself.'],
+  ];
+
+  let verdict;
+  if(chargeCount===0) verdict = 'You, a privacy professional, walked to a meeting and touched nothing. Not one camera. You had the whole arsenal and used it to admire the skyline. Your threat model is a group chat and even they are unimpressed.';
+  else if(res<40) verdict = 'You, a privacy professional, committed a tasteful handful of felonies and slipped the net. Disciplined. Almost adult. We were hoping for a man with a bat and you gave us a man with restraint. Deeply disappointing.';
+  else if(res<75) verdict = 'You, a privacy professional, converted six residential blocks into a permanent radio crater to dodge a single traffic camera. It worked. It also announced your name, your build, and your exact hobby to everyone inside half a mile.';
+  else verdict = `You, a privacy professional, walked into a quiet neighborhood and left it a smoking federal incident. ${zones.length} block(s) that will never get a signal again, ${ringTickets} doorbell(s) that called the cops on themselves, ${carrierCalls} stranger(s) who just wanted to text their mom, and ${cop} squad car(s) trapped in the jam you built, unable to radio the ${cop} other squad cars in the same jam. The surveillance state spent billions to find people like you. You saved them the trouble, stood in the middle of it, and waved. Congrats, you did terribly.`;
+
+  const H = `
+    <div class="db-stamp">${res>=75?'BURNED':'END OF THE WEEK'}</div>
+    <div class="db-sub">GRAND THEFT PRIVACY · RAP SHEET</div>
+    <div class="db-verdict">${verdict}</div>
+    <div class="db-sheet">
+      <h3>◆ WHAT YOU DID OUT THERE</h3>
+      ${rows.map(r=>`<div class="db-row"><div class="l">${r[0]}${r[3]?`<small>${r[3]}</small>`:''}</div><div class="r ${r[2]}">${r[1]}</div></div>`).join('')}
+    </div>
+    <div class="db-sheet">
+      <h3>◆ THE BILL</h3>
+      <div class="db-row"><div class="l">Property damage (cameras + plates)</div><div class="r">${money(camDmg+stats.plate*500)}</div></div>
+      <div class="db-row"><div class="l">FCC fines for RF jamming<small>47 U.S.C. §333 · precedent: $48,000, one jammer, I-4, 2016</small></div><div class="r">${money(fccFine)}</div></div>
+      <div class="db-row"><div class="l">Assorted criminal charges @ $250 court cost</div><div class="r">${money(chargeCount*250)}</div></div>
+      <div class="db-total"><div>GRAND TOTAL, GRAND THEFT PRIVACY</div><div class="r">${money(grand)}</div></div>
+    </div>
+    <div class="db-sheet">
+      <h3>◆ FINAL READING</h3>
+      <div class="db-row"><div class="l">RESOLVED — how sure they are it was you</div><div class="r">${Math.round(res)}%</div></div>
+      <div class="db-row"><div class="l">STANDOUT — how much you stuck out doing it</div><div class="r">${Math.round(std)}%</div></div>
+    </div>
+    <div class="db-foot">Figures are real where cited and satirical where obvious. Jamming really is a federal crime, Flock cameras really cost about that, and the $48,000 fine really happened. Everything else is between you and the group chat.</div>
+    <button class="db-again" onclick="location.reload()">▶ RUN THE WEEK BACK</button>
+  `;
+  document.getElementById('dbBody').innerHTML = H;
+  document.getElementById('debrief').classList.add('show');
+}
+
+document.getElementById('splash').addEventListener('click',()=>{
+  document.getElementById('splash').style.transition='opacity .4s';
+  document.getElementById('splash').style.opacity=0;
+  setTimeout(()=>document.getElementById('splash').remove(),420);
+  running=true; loop();
+});
+</script>
+</body>
+</html>
